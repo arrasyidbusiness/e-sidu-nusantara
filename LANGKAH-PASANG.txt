@@ -1,0 +1,33 @@
+E-SIDU NUSANTARA — LANGKAH PEMASANGAN (GitHub Pages)
+
+1. Buat repositori BARU di GitHub bernama: e-sidu-nusantara  (publik).
+   Jangan menimpa repositori english-for-nusantara agar portal lama tetap aman.
+2. Unggah SEMUA berkas di zip ini ke akar repositori:
+   index.html, belajar.html, banner.png, og-image.jpg, .nojekyll
+   (Code.gs tidak perlu diunggah ke GitHub; itu untuk Apps Script.)
+3. Settings > Pages > Source: "Deploy from a branch" > main > / (root) > Save.
+4. Buka: https://<akun>.github.io/e-sidu-nusantara/  (tunggu 1-2 menit).
+5. Daftar guru baru: pilih "Mata Pelajaran yang Diampu" saat mendaftar.
+   Bahasa Inggris memakai alur lama; mapel lain memakai kurikulum bawaan yang bisa diedit.
+6. Sinkronisasi Drive: KOSONG sampai berkas Drive/backup baru dibuat.
+   Data tersimpan di peramban. Data lama English For Nusantara di peramban
+   yang sama akan ikut terbawa otomatis saat pertama dibuka.
+
+PEMBARUAN 2 (Data Sekolah, header, Katrol)
+- Cukup timpa index.html di repositori e-sidu-nusantara (berkas lain tidak berubah).
+- Login Admin Pusat > tab "Data Sekolah": isi nama sekolah, alamat, kota, tahun ajaran,
+  kepala sekolah, NIP, dan logo, lalu Simpan. Header semua portal ikut memakai nama/logo sekolah.
+- Portal guru kini hanya meminta profil guru dan titimangsa.
+- Menu baru "Tools Katrol Nilai" ada setelah "Daftar Nilai".
+
+PEMBARUAN 3 (Menu berwarna, Ruang Pembelajaran semua mapel, Tools Penilaian dan Analisis)
+- Cukup timpa index.html di repositori e-sidu-nusantara.
+- Header halaman awal memakai nama sekolah (bawaan SMP Negeri 1 Klangenan, bisa diganti di Admin > Data Sekolah).
+- Ruang Pembelajaran: klik kartu untuk memilih mapel. Bahasa Inggris membuka belajar.html.
+- Tools Penilaian dan Analisis: tab Katrol Nilai, Perhitungan Nilai ASAS, Analisis Soal, masing-masing punya tombol Unduh Template dan Upload Excel.
+
+PEMBARUAN 4 (Mode gelap, Profil guru, Perhitungan Nilai, Katrol manual, Analisis Esai)
+- Cukup timpa index.html di repositori e-sidu-nusantara.
+- Tombol 🌙/☀️ ada di header (halaman awal, portal guru, portal siswa, admin); pilihan tersimpan.
+- Kartu Profil guru (lengkap dengan mapel) berada di atas judul "Satu Aplikasi...", sejajar dengan Presentasi Belajar dan Notifikasi WhatsApp.
+- Tools Penilaian dan Analisis > Perhitungan Nilai: pilih UH1 dst / STS / ASAS, isi PG + Esai atau impor file hasil ujian (kolom Nama dan Asli saja). Nilai otomatis masuk Daftar Nilai.
