@@ -2285,10 +2285,10 @@
             const sp = getActiveSpace();
             const r = getActiveRombel(sp);
             const tps = getGradeTps(sp, r.grade);
-            const header = ['No.', 'NIS', 'NAMA', 'STS 1', 'SAS 1', 'STS 2', 'SAS 2', 'REMEDIAL 1', 'REMEDIAL 2', ...tps.map(t => t.code)];
+            const header = ['No.', 'NISN', 'NAMA', 'STS 1', 'SAS 1', 'STS 2', 'SAS 2', 'REMEDIAL 1', 'REMEDIAL 2', ...tps.map(t => t.code)];
             const aoa = [
                 ['TEMPLATE UPLOAD NILAI ' + r.label],
-                ['Isi hanya kolom nilai yang diperlukan (0-100). Kolom/sel kosong tidak mengubah nilai yang ada. Cocokkan siswa lewat NIS atau NAMA.'],
+                ['Isi hanya kolom nilai yang diperlukan (0-100). Kolom/sel kosong tidak mengubah nilai yang ada. Cocokkan siswa lewat NISN atau NAMA.'],
                 header,
                 ...r.students.map((st, i) => [
                     i + 1, st.nis || '', st.name,
@@ -2563,7 +2563,7 @@
                 ['DAFTAR NAMA PESERTA DIDIK'],
                 [`KELAS ${r.id}`],
                 [`TAHUN PELAJARAN ${sp.profile.tahunAjaran}`],
-                ['No.', 'NIS', 'NAMA', 'L/P', 'PIN', 'NO. WA'],
+                ['No.', 'NISN', 'NAMA', 'L/P', 'PIN', 'NO. WA'],
                 [1, '2026001', 'Ananda Rizky Pratama', 'L', '1234', '081234567801'],
                 [2, '2026002', 'Putri Indah Permata', 'P', '1234', '081234567802'],
                 [3, '2026003', 'Rizki Ramadhan Saputra', 'L', '1234', '']
@@ -2584,7 +2584,7 @@
                 ['DAFTAR NAMA PESERTA DIDIK'],
                 [`KELAS ${r.id}`],
                 [`TAHUN PELAJARAN ${sp.profile.tahunAjaran}`],
-                ['No.', 'NIS', 'NAMA', 'L/P', 'PIN', 'NO. WA'],
+                ['No.', 'NISN', 'NAMA', 'L/P', 'PIN', 'NO. WA'],
                 ...r.students.map((s, idx) => [idx + 1, s.nis || '', s.name, s.gender, s.pin, s.wa || ''])
             ];
             const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -2646,7 +2646,7 @@
                         const rawWa = waColIdx >= 0 ? cleanInputText(row[waColIdx]) : '';
                         const existing = r.students.find(s => normalizeStr(s.name) === normalizeStr(rawName));
                         if (existing) {
-                            // Impor ulang untuk melengkapi NIS siswa yang sudah ada
+                            // Impor ulang untuk melengkapi NISN siswa yang sudah ada
                             if (rawNis && !existing.nis) { existing.nis = rawNis; added++; }
                             if (rawWa && !existing.wa) { existing.wa = rawWa; touchField(existing, 'wa'); added++; }
                             continue;
@@ -6015,7 +6015,7 @@ function pdfJadwalGuru(grid, kode) {
                             <h4 class="font-bold text-sm text-navy">Daftar Peserta Didik ${r.label} (${r.students.length} Siswa)</h4>
                             <div class="no-print flex flex-wrap gap-1.5">
                                 <input type="text" id="add-st-wa" placeholder="No. WA" class="w-28 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
-                                <input type="text" id="add-st-nis" placeholder="NIS" class="w-24 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+                                <input type="text" id="add-st-nis" placeholder="NISN" class="w-24 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
                                 <input type="text" id="add-st-name" placeholder="Nama Lengkap Siswa..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
                                 <select id="add-st-gender" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
                                     <option value="L">L</option>
@@ -6030,7 +6030,7 @@ function pdfJadwalGuru(grid, kode) {
                             <thead>
                                 <tr>
                                     <th class="w-10">No</th>
-                                    <th class="w-28">NIS</th>
+                                    <th class="w-28">NISN</th>
                                     <th>Nama Lengkap Siswa</th>
                                     <th class="w-14">L/P</th>
                                     <th class="no-print w-40">No. WhatsApp</th>
@@ -6043,7 +6043,7 @@ function pdfJadwalGuru(grid, kode) {
                                     <tr>
                                         <td class="text-center">${idx + 1}</td>
                                         <td class="text-center">
-                                            <input type="text" value="${s.nis || ''}" placeholder="NIS" onchange="updateStudentNis(${s.id}, this.value)" class="no-print w-24 text-center border border-slate-300 rounded py-0.5 text-xs">
+                                            <input type="text" value="${s.nis || ''}" placeholder="NISN" onchange="updateStudentNis(${s.id}, this.value)" class="no-print w-24 text-center border border-slate-300 rounded py-0.5 text-xs">
                                             <span class="hidden print:inline">${s.nis || ''}</span>
                                         </td>
                                         <td class="font-semibold">${s.name}</td>
@@ -6378,7 +6378,7 @@ function pdfJadwalGuru(grid, kode) {
                                         <th class="w-16" title="Nilai TKA tidak dihitung ke Nilai Akhir">TKA*</th>
                                         <th class="w-20" title="Skor ujian Remedial (terisi otomatis dari ujian siswa, dapat diubah manual). Jika terisi, Nilai Akhir mengikuti hasil remedial.">Remedial</th>
                                         <th class="no-print w-20" title="Tambahan nilai (katrol) yang diisi manual oleh guru, ditambahkan ke hasil remedial.">Katrol (+)</th>
-                                        <th class="w-20">Nilai Akhir / Raport</th>
+                                        <th class="w-20">NA/Raport</th>
                                         <th class="w-28">Ket. KKTP (${kktp})</th>
                                     </tr>
                                 </thead>
@@ -6803,7 +6803,7 @@ function pdfJadwalGuru(grid, kode) {
             if (!st) return;
             st.nis = cleanInputText(val);
             persist();
-            showToast(`NIS ${st.name} disimpan.`);
+            showToast(`NISN ${st.name} disimpan.`);
         }
 
         function deleteStudentFromRombel(studentId) {
@@ -8740,7 +8740,7 @@ function pdfJadwalGuru(grid, kode) {
                 if (!uhCols.some(c => c.code === t.code)) uhCols.push({ grade: g, code: t.code });
             }));
             const headers = [
-                'Sekolah', 'Guru Pengampu', 'Kelas/Rombel', 'Kode Kelas', 'NIS', 'Nama Siswa', 'L/P', 'Hadir (dari 30)',
+                'Sekolah', 'Guru Pengampu', 'Kelas/Rombel', 'Kode Kelas', 'NISN', 'Nama Siswa', 'L/P', 'Hadir (dari 30)',
                 ...uhCols.map(c => `UH ${c.code}`),
                 'STS 1', 'SAS 1', 'Remedial 1', 'Katrol 1', 'Nilai Akhir 1', 'Status 1',
                 'STS 2', 'SAS 2', 'Remedial 2', 'Katrol 2', 'Nilai Akhir 2', 'Status 2',
@@ -9828,7 +9828,7 @@ function esiduKatrolHtml(sp, r) {
             <span class="font-bold">Usulan: ${jml} siswa • tuntas jika diterapkan: ${tuntas}/${h.rows.length} (KKTP ${h.kktp})</span>
         </div>
     </div>
-    <div class="overflow-x-auto"><table class="doc-table"><thead><tr><th class="w-10">No</th><th>NIS</th><th>Nama Siswa</th><th>Rerata TP</th><th>STS</th><th>SAS</th><th>Remedial</th><th>Nilai Awal</th><th>Katrol (ketik)</th><th>Usulan</th><th>Nilai Akhir</th><th>Status</th></tr></thead><tbody>
+    <div class="overflow-x-auto"><table class="doc-table"><thead><tr><th class="w-10">No</th><th>NISN</th><th>Nama Siswa</th><th>Rerata TP</th><th>STS</th><th>SAS</th><th>Remedial</th><th>Nilai Awal</th><th>Katrol (ketik)</th><th>Usulan</th><th>Nilai Akhir</th><th>Status</th></tr></thead><tbody>
     ${h.rows.map((x, i) => { const fin = Math.min(100, x.awal + x.lama); return `<tr><td class="text-center">${i + 1}</td><td class="text-center text-xs">${esiduEsc(x.s.nis || '')}</td><td>${esiduEsc(x.s.name)}</td>
         <td class="text-center">${x.avg.toFixed(1)}</td><td class="text-center">${Number(x.s['sts' + h.sem] || 0)}</td><td class="text-center">${Number(x.s['sas' + h.sem] || 0)}</td><td class="text-center">${x.fg.remedial}</td>
         <td class="text-center ${x.awal < h.kktp ? 'text-red-600 font-bold' : ''}">${x.awal}</td>
@@ -9958,7 +9958,7 @@ function esiduXlsxBaca(ev, cb) {
 }
 function esiduCari(r, row) {
     const g = (k) => { const key = Object.keys(row).find(x => x.trim().toLowerCase() === k); return key === undefined ? '' : String(row[key]).trim(); };
-    const nis = g('nis'), nama = g('nama').toLowerCase();
+    const nis = g('nisn') || g('nis'), nama = g('nama').toLowerCase();
     return r.students.find(s => (nis && String(s.nis || '').trim() === nis) || (nama && String(s.name || '').trim().toLowerCase() === nama));
 }
 function esiduNum(v) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null; }
@@ -9969,11 +9969,11 @@ function esiduKatrolXlsxBar() {
     return `<div class="no-print flex flex-wrap items-center gap-2 mt-3 text-xs">
         <button type="button" onclick="esiduKatrolUnduh()" class="bg-white hover:bg-slate-50 border border-slate-300 text-navy font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">⬇ Unduh Template / Hasil Katrol</button>
         <label class="bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-700 font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">⬆ Upload Katrol (Excel)<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="esiduKatrolUnggah(event)"></label>
-        <span class="text-slate-500">Kolom: NIS, Nama, Katrol. Baris diisi nilai tambahan 0–100.</span></div>`;
+        <span class="text-slate-500">Kolom: NISN, Nama, Katrol. Baris diisi nilai tambahan 0–100.</span></div>`;
 }
 function esiduKatrolUnduh() {
     const sp = getActiveSpace(), r = getActiveRombel(sp), h = esiduKatrolHitung(sp, r);
-    esiduXlsxUnduh([['NIS', 'Nama', 'Nilai Awal', 'Katrol', 'Nilai Akhir']].concat(h.rows.map(x => [x.s.nis || '', x.s.name, x.awal, x.baru, x.akhir])), 'Katrol', `Katrol_${r.label}_Sem${h.sem}.xlsx`);
+    esiduXlsxUnduh([['NISN', 'Nama', 'Nilai Awal', 'Katrol', 'Nilai Akhir']].concat(h.rows.map(x => [x.s.nis || '', x.s.name, x.awal, x.baru, x.akhir])), 'Katrol', `Katrol_${r.label}_Sem${h.sem}.xlsx`);
 }
 function esiduKatrolUnggah(ev) {
     esiduXlsxBaca(ev, rows => {
@@ -10113,7 +10113,7 @@ function esiduParseNilai(aoa) {
     for (let j = 0; j < cols; j++) {
         const [u, w] = lab(j), any = x => u === x || w === x;
         if (u === 'nama' || u === 'nama siswa') cN = j;
-        if (any('no. peserta') || any('no peserta') || any('nis')) cNis = j;
+        if (any('no. peserta') || any('no peserta') || any('nis') || any('nisn')) cNis = j;
         if (any('essay') || any('esai') || any('skor_esai') || any('skor essay')) { cES = j; format2 = true; }
         if (u.startsWith('katrol manual') || w.startsWith('katrol manual')) cKM = j;
         if (w === 'asli' || u === 'asli') cAsli = j;
@@ -10286,7 +10286,7 @@ function esiduAnaSet(k, v) {
 function esiduAnaKosong() { if (!confirm('Kosongkan semua jawaban analisis soal kelas ini?')) return; getActiveRombel().analisis.data = {}; persist(); renderWorkspace('katrol-nilai'); }
 function esiduAnaUnduh() {
     const r = getActiveRombel(), A = esiduAnaData(r);
-    const head = ['NIS', 'Nama'].concat(Array.from({ length: A.n }, (_, j) => 'S' + (j + 1)));
+    const head = ['NISN', 'Nama'].concat(Array.from({ length: A.n }, (_, j) => 'S' + (j + 1)));
     esiduXlsxUnduh([head].concat(r.students.map(s => [s.nis || '', s.name].concat(Array.from({ length: A.n }, (_, j) => (A.data[s.id] || [])[j] ? 1 : 0)))), 'Analisis Soal', `Analisis_Soal_${r.label}.xlsx`);
 }
 function esiduAnaUnggah(ev) {
@@ -10379,7 +10379,7 @@ function esiduEsStat() {
 }
 function esiduEsUnduh() {
     const r = getActiveRombel(), E = esiduEsData(r);
-    esiduXlsxUnduh([['NIS', 'Nama'].concat(Array.from({ length: E.n }, (_, j) => 'E' + (j + 1)))].concat(r.students.map(s => [s.nis || '', s.name].concat(Array.from({ length: E.n }, (_, j) => { const v = (E.data[s.id] || [])[j]; return v == null ? '' : v; })))), 'Analisis Esai', `Analisis_Esai_${r.label}.xlsx`);
+    esiduXlsxUnduh([['NISN', 'Nama'].concat(Array.from({ length: E.n }, (_, j) => 'E' + (j + 1)))].concat(r.students.map(s => [s.nis || '', s.name].concat(Array.from({ length: E.n }, (_, j) => { const v = (E.data[s.id] || [])[j]; return v == null ? '' : v; })))), 'Analisis Esai', `Analisis_Esai_${r.label}.xlsx`);
 }
 function esiduEsUnggah(ev) {
     esiduXlsxBaca(ev, rows => {
@@ -10588,15 +10588,36 @@ async function esiduBkHubungkan() {
 /* ===== REKAP NILAI RAPOR format e-Rapor (isi template asli dari e-Rapor) ===== */
 function eraporNilai(sp, r, d, x) {
     if (d.nilai[x.row] !== undefined) return d.nilai[x.row];
-    const s = r.students.find(m => (m.nisn && String(m.nisn) === x.nisn) || normalizeStr(m.name) === normalizeStr(x.nama));
+    const s = eraporSiswa(r, x);
     if (!s) return '';
     const sem = sp.activeSemester === '2' ? '2' : '1';
     const tps = getFilteredTps(sp, r.grade, sp.activeSemester);
     const avg = tps.length ? tps.reduce((a, t) => a + Number(s.scores?.[t.code] ?? 0), 0) / tps.length : 0;
     return computeFinalGrade(s, sem, avg).final || '';
 }
+function eraporSiswa(r, x) {
+    const rapi = v => normalizeStr(v).replace(/\s+/g, ' ');
+    return r.students.find(m => String(m.nis || '').trim() === x.nisn) || r.students.find(m => rapi(m.name) === rapi(x.nama));
+}
+/* Nilai TP tertinggi = tercapai optimal, terendah = perlu peningkatan (urutan TP aplikasi = urutan TP e-Rapor) */
+function eraporAuto(sp, r, d, x) {
+    const s = eraporSiswa(r, x), p = {};
+    if (!s) return p;
+    const tps = getFilteredTps(sp, r.grade, sp.activeSemester);
+    const v = d.tps.map((t, i) => ({ col: t.col, val: Number((tps[i] && s.scores?.[tps[i].code]) || 0) })).filter(o => o.val > 0);
+    if (!v.length) return p;
+    v.sort((a, b) => b.val - a.val);
+    p[v[0].col] = 'T';
+    if (v.length > 1 && Number(eraporNilai(sp, r, d, x)) !== 100) p[v[v.length - 1].col] = 'R';
+    return p;
+}
+function eraporOtomatis() {
+    const d = getActiveRombel().erapor;
+    d.nilai = {}; d.pilih = {};
+    eraporSimpan(); showToast('Nilai dan centang TP diisi otomatis dari Daftar Nilai.');
+}
 function eraporHitung(sp, r, d, x) {
-    const n = eraporNilai(sp, r, d, x), p = d.pilih[x.row] || {};
+    const n = eraporNilai(sp, r, d, x), p = d.pilih[x.row] || eraporAuto(sp, r, d, x);
     const R = d.tps.filter(t => p[t.col] === 'R').length, T = d.tps.filter(t => p[t.col] === 'T').length;
     const status = n === '' ? '' : (Number(n) === 100 ? (R === 0 && T > 0) : R > 0) ? 'Valid' : 'Tidak Valid';
     return { n, p, R, T, status };
@@ -10606,7 +10627,7 @@ function eraporHtml(sp, r) {
     const btn = 'text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer border';
     const bar = `<div class="no-print flex flex-wrap gap-2 mb-3 items-center text-xs text-navy">
         <label class="${btn} border-blue-300 text-royal bg-white">⬆ Unggah Format dari e-Rapor<input type="file" accept=".xlsx" class="hidden" onchange="eraporUnggah(event)"></label>
-        ${d ? `<button type="button" onclick="eraporUnduh()" class="${btn} border-emerald-600 bg-emerald-600 text-white">⬇ Unduh Excel untuk Import e-Rapor</button><span>${esiduEsc(d.judul)}</span>` : ''}</div>`;
+        ${d ? `<button type="button" onclick="eraporUnduh()" class="${btn} border-emerald-600 bg-emerald-600 text-white">⬇ Unduh Excel untuk Import e-Rapor</button><button type="button" onclick="eraporOtomatis()" class="${btn} border-amber-500 bg-amber-500 text-white">✨ Isi Nilai &amp; T/R Otomatis</button><span>${esiduEsc(d.judul)}</span>` : ''}</div>`;
     if (!d) return bar + '<p class="text-sm">Unduh dulu format Import Nilai Rapor kelas ini dari e-Rapor (menu <b>Import Nilai Rapor</b>), lalu unggah di sini.</p>';
     const cek = (x, p, kode) => d.tps.map(t => `<label class="flex gap-1.5 items-start mb-1 text-left"><input type="checkbox" ${p[t.col] === kode ? 'checked' : ''} onchange="eraporPilih(${x.row},'${t.col}','${kode}',this.checked)"><span>${esiduEsc(t.teks)}</span></label>`).join('');
     return bar + `<div class="overflow-x-auto"><table class="doc-table"><thead>
@@ -10625,7 +10646,8 @@ function eraporSet(row, v) {
     eraporSimpan();
 }
 function eraporPilih(row, col, kode, on) {
-    const d = getActiveRombel().erapor, p = d.pilih[row] = d.pilih[row] || {};
+    const r = getActiveRombel(), d = r.erapor;
+    const p = d.pilih[row] = d.pilih[row] || eraporAuto(getActiveSpace(), r, d, d.rows.find(x => x.row === row));
     if (on) p[col] = kode; else delete p[col];
     eraporSimpan();
 }
@@ -10695,50 +10717,6 @@ async function eraporUnduh() {
     a.download = d.nama; a.click();
     showToast(salah ? `Diunduh. Perhatian: ${salah} siswa belum lengkap/valid.` : 'Diunduh. Semua data valid.');
 }
-</script>
-
-<script id="esidu-tambahan-rapor">
-/* ===== Tambahan Rekap Nilai Rapor: pencocokan NISN/NIS dan pengisian otomatis T/R dari nilai TP ===== */
-(function () {
-    const angka = v => String(v == null ? '' : v).replace(/\D/g, '');
-    window.eraporNilai = function (sp, r, d, x) {
-        if (d.nilai[x.row] !== undefined) return d.nilai[x.row];
-        const nisn = angka(x.nisn);
-        const s = r.students.find(m => (nisn && (angka(m.nisn) === nisn || angka(m.nis) === nisn))) || r.students.find(m => normalizeStr(m.name) === normalizeStr(x.nama));
-        if (!s) return '';
-        const sem = sp.activeSemester === '2' ? '2' : '1';
-        const tps = getFilteredTps(sp, r.grade, sp.activeSemester);
-        const avg = tps.length ? tps.reduce((a, t) => a + Number(s.scores?.[t.code] ?? 0), 0) / tps.length : 0;
-        return computeFinalGrade(s, sem, avg).final || '';
-    };
-    const asli = window.eraporHtml;
-    window.eraporHtml = function (sp, r) {
-        const h = asli(sp, r);
-        if (!r.erapor) return h;
-        return h.replace('</div>', '<button type="button" onclick="eraporOtomatis()" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer border border-amber-500 bg-amber-500 text-white">✨ Isi T/R Otomatis dari Nilai TP</button></div>');
-    };
-    window.eraporOtomatis = function () {
-        const sp = getActiveSpace(), r = getActiveRombel(sp), d = r.erapor; if (!d) return;
-        if (!confirm('Isi pilihan T (tercapai optimal) dan R (perlu peningkatan) untuk semua siswa berdasarkan nilai TP di Daftar Nilai? Pilihan yang sudah dicentang akan diganti.')) return;
-        const tps = getFilteredTps(sp, r.grade, sp.activeSemester), kktp = getKktp(sp); let n = 0;
-        d.rows.forEach(x => {
-            const nisn = angka(x.nisn);
-            const s = r.students.find(m => (nisn && (angka(m.nisn) === nisn || angka(m.nis) === nisn))) || r.students.find(m => normalizeStr(m.name) === normalizeStr(x.nama));
-            if (!s) return;
-            const p = {}, skor = d.tps.map((t, i) => ({ col: t.col, v: tps[i] ? Number(s.scores?.[tps[i].code] ?? 0) : null })).filter(q => q.v !== null);
-            if (!skor.length) return;
-            skor.forEach(q => { p[q.col] = q.v >= kktp ? 'T' : 'R'; });
-            const nil = Number(eraporNilai(sp, r, d, x)), urut = skor.slice().sort((a, b) => a.v - b.v);
-            if (nil === 100) { skor.forEach(q => { p[q.col] = 'T'; }); }
-            else {
-                if (!skor.some(q => p[q.col] === 'R')) p[urut[0].col] = 'R';
-                if (skor.length > 1 && !skor.some(q => p[q.col] === 'T')) p[urut[urut.length - 1].col] = 'T';
-            }
-            d.pilih[x.row] = p; n++;
-        });
-        eraporSimpan(); showToast(`T/R terisi otomatis untuk ${n} siswa. Periksa lalu unduh.`);
-    };
-})();
 </script>
 </body>
 </html>
