@@ -6379,7 +6379,7 @@ function pdfJadwalGuru(grid, kode) {
                                         <th class="w-16" title="Nilai TKA tidak dihitung ke Nilai Akhir">TKA*</th>
                                         <th class="w-20" title="Skor ujian Remedial (terisi otomatis dari ujian siswa, dapat diubah manual). Jika terisi, Nilai Akhir mengikuti hasil remedial.">Remedial</th>
                                         <th class="no-print w-20" title="Tambahan nilai (katrol) yang diisi manual oleh guru, ditambahkan ke hasil remedial.">Katrol (+)</th>
-                                        <th class="w-20">Nilai Akhir</th>
+                                        <th class="w-20">Nilai Akhir / Raport</th>
                                         <th class="w-28">Ket. KKTP (${kktp})</th>
                                     </tr>
                                 </thead>
@@ -10129,7 +10129,7 @@ function esiduAsasHtml(sp, r) {
     </div>
     <div class="overflow-x-auto"><table class="doc-table"><thead>
         <tr><th rowspan="2" class="w-10">No</th><th rowspan="2">No. Peserta</th><th rowspan="2">Nama Siswa</th><th colspan="2">Input Skor Mentah</th><th colspan="3">Konversi &amp; Nilai Asli (Otomatis)</th><th colspan="4">Katrol Otomatis / Manual &amp; Hasil Akhir Rapor</th></tr>
-        <tr><th>PG</th><th>Esai</th><th>Nilai PG</th><th>Nilai Esai</th><th>Nilai Asli</th><th>Katrol Otomatis (+Poin)</th><th>Katrol Manual (+Poin)</th><th>Hasil Akhir / Rapor</th><th>Keterangan</th></tr></thead>
+        <tr><th>PG</th><th>Esai</th><th>Nilai PG</th><th>Nilai Esai</th><th>Nilai Asli</th><th>Katrol Otomatis (+Poin)</th><th>Katrol Manual (+Poin)</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead>
         <tbody>${rows}
         ${foot('RATA-RATA KELAS', avg, 'Tuntas: ' + tuntas)}${foot('NILAI TERTINGGI', a => a.length ? Math.max(...a) : 0, 'Remedial: ' + (hs.length - tuntas))}${foot('NILAI TERENDAH', a => a.length ? Math.min(...a) : 0, hs.length ? Math.round(tuntas / hs.length * 100) + '% tuntas' : '-')}
         </tbody></table></div>`;
@@ -10224,7 +10224,7 @@ function esiduHitUnduh() {
     put(6, 5, 'KKTP / KKM'); put(6, 7, c.kktp); put(6, 8, 'Bonus di Atas KKTP (+)'); put(6, 10, c.bonus); put(6, 11, { t: 'n', f: 'H7+K7' });
     put(7, 5, 'Katrol Otomatis < KKTP'); put(7, 7, c.auto ? 'AKTIF' : 'NONAKTIF'); put(7, 8, 'Katrol Global (+Poin)'); put(7, 10, c.global);
     ['No.', 'No. Peserta', 'Nama Siswa', 'Input Skor Mentah', '', 'Konversi & Nilai Asli (Otomatis)', '', '', 'Katrol Otomatis (KKTP+bonus) / Manual & Hasil Akhir Rapor'].forEach((v, i) => put(9, i, v));
-    ['', '', '', 'PG', 'Essay', 'Nilai PG', 'Nilai Essay', 'Nilai Asli', 'Katrol Otomatis (+Poin)', 'Katrol Manual (+Poin)', 'Hasil Akhir / Rapor', 'Keterangan'].forEach((v, i) => put(10, i, v));
+    ['', '', '', 'PG', 'Essay', 'Nilai PG', 'Nilai Essay', 'Nilai Asli', 'Katrol Otomatis (+Poin)', 'Katrol Manual (+Poin)', 'Nilai Akhir', 'Keterangan'].forEach((v, i) => put(10, i, v));
     r.students.forEach((s, i) => {
         const n = f0 + i, e = d[s.id] || {}, ri = n - 1;
         put(ri, 0, i + 1); put(ri, 1, s.nis || ''); put(ri, 2, s.name); put(ri, 3, e.pg == null ? '' : e.pg); put(ri, 4, e.es == null ? '' : e.es);
