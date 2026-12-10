@@ -32,6 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js';s.onload=function(){window.safeIcons&&window.safeIcons();};document.head.appendChild(s);"></script>
+    <script src="config.js"></script>
     <script>
         // Aman dipanggil walau library ikon belum/gagal dimuat (tampilan lain tetap berjalan)
         window.safeIcons = function () { try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (e) {} };
@@ -633,6 +634,7 @@
             <div id="admin-stats-row" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
             <div class="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-cream-border shadow-2xs">
                 <button type="button" onclick="setAdminTab('teachers')" id="adm-nav-teachers" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-navy text-white cursor-pointer">1. Akun &amp; Lisensi Guru</button>
+                <button type="button" onclick="setAdminTab('backup')" id="adm-nav-backup" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">Backup</button>
                 <button type="button" onclick="setAdminTab('sekolah')" id="adm-nav-sekolah" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">Data Sekolah</button>
                 <button type="button" onclick="setAdminTab('tokens')" id="adm-nav-tokens" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">2. Generator Token</button>
                 <button type="button" onclick="setAdminTab('config')" id="adm-nav-config" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">3. Tampilan Banner &amp; Cloud</button>
@@ -891,7 +893,7 @@
         const LEGACY_STORE_KEYS = ['efn_master_permanent', 'efn_master_v6', 'efn_master_v5', 'efn_master_v4', 'efn_master_v3'];
         const SUPER_ADMIN_EMAIL = 'taufiqurrohman14@guru.smp.belajar.id';
         const SUPER_ADMIN_PIN = 'admin2026';
-        const DEFAULT_GAS_URL = ''; // diisi setelah Web App Apps Script E-SIDU (backup Drive) dibuat
+        const DEFAULT_GAS_URL = (typeof window.ESIDU_GAS_URL === 'string' ? window.ESIDU_GAS_URL.trim() : ''); // isi di config.js
         const DEFAULT_OAUTH_ID = '';
         const ALL_SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -8436,7 +8438,7 @@ function pdfJadwalGuru(grid, kode) {
                 </div>
             `;
 
-            ['teachers', 'sekolah', 'tokens', 'config', 'pesanan', 'materi'].forEach(t => {
+            ['teachers', 'sekolah', 'backup', 'tokens', 'config', 'pesanan', 'materi'].forEach(t => {
                 const btn = document.getElementById(`adm-nav-${t}`);
                 btn.className = state.adminTab === t
                     ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-navy text-white cursor-pointer'
@@ -8444,7 +8446,9 @@ function pdfJadwalGuru(grid, kode) {
             });
 
             const area = document.getElementById('admin-content-area');
-            if (state.adminTab === 'sekolah') {
+            if (state.adminTab === 'backup') {
+                area.innerHTML = esiduBackupHtml();
+            } else if (state.adminTab === 'sekolah') {
                 area.innerHTML = esiduSekolahHtml();
             } else if (state.adminTab === 'teachers') {
                 area.innerHTML = `
@@ -9740,7 +9744,9 @@ function esiduSimpanSekolah() {
     ['sekolah', 'alamat', 'kota', 'tahunAjaran', 'kepsek', 'nipKepsek'].forEach(k => { sc[k] = (document.getElementById('sch-' + k).value || '').trim(); });
     if (window.__esiduLogo !== undefined) sc.logoDataUrl = window.__esiduLogo;
     state.school = sc;
-    esiduApplySchool(); persist(); esiduBrand(); showToast('Data sekolah disimpan dan diterapkan ke semua guru.');
+    esiduApplySchool(); persist(); esiduBrand();
+    if (getGasUrl()) adminKirim('setSchool', { school: sc }).then(j => showToast(j.status === 'ok' ? 'Data sekolah disimpan ke Drive dan diterapkan ke semua guru.' : 'Tersimpan di perangkat ini; Drive: ' + (j.message || 'gagal')));
+    else showToast('Data sekolah disimpan di perangkat ini. Hubungkan Drive agar berlaku di semua perangkat.');
 }
 function esiduLogoUpload(e) {
     const file = e.target.files && e.target.files[0]; if (!file) return;
@@ -10467,6 +10473,83 @@ function esiduProfilSimpan() {
     st.textContent = '@media screen{#doc-module-body table.doc-table thead th{background:#1e3a8a!important;color:#fff!important}#doc-module-body table.doc-table thead tr+tr th{background:#2563eb!important}:where(#doc-module-body table.doc-table tbody tr:nth-child(even) td){background-color:#f8fafc}:where(#doc-module-body table.doc-table tbody tr:hover td){background-color:#eef2ff}#doc-module-body table.doc-table input[type=number]{background-color:#fef9c3;border-color:#fde047}}';
     document.head.appendChild(st);
 })();
+
+
+/* =========================================================================
+   BACKUP GOOGLE DRIVE + BACKUP LOKAL (tab Admin: Backup) + data sekolah lintas perangkat
+   ========================================================================= */
+const esiduBk = { list: null, busy: false };
+function esiduBkTgl(t) { try { return new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } }
+function esiduBackupHtml() {
+    const url = getGasUrl();
+    return `<div class="space-y-4">
+    <div class="bg-white border border-cream-border rounded-3xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-display font-extrabold text-base text-navy">☁️ Backup ke Google Drive</h3>
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${url ? 'bg-mint-bg text-mint' : 'bg-amber-100 text-amber-800'}">${url ? 'Drive terhubung ✓' : 'Belum terhubung (isi URL Apps Script di tab Konfigurasi atau config.js)'}</span></div>
+        <p class="text-xs text-navy-muted mt-1">Satu cadangan memuat seluruh data guru, kelas, siswa, nilai, dan registri. Tersimpan di folder <b>Backup</b> pada Drive (30 terbaru disimpan). Jadwal otomatis harian pukul 02.00 diaktifkan dengan menjalankan fungsi <code>pasangBackupHarian</code> sekali di Apps Script.</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" onclick="esiduBkNow()" class="bg-royal hover:bg-royal-hover text-white text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Backup Sekarang</button>
+            <button type="button" onclick="esiduBkList()" class="bg-white border border-slate-300 text-navy text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Muat Daftar Backup</button>
+        </div>
+        <div id="bk-list" class="mt-3 text-xs text-navy-muted">${esiduBkRows()}</div>
+    </div>
+    <div class="bg-white border border-cream-border rounded-3xl p-5 shadow-sm">
+        <h3 class="font-display font-extrabold text-base text-navy">💾 Backup Lokal (berkas JSON)</h3>
+        <p class="text-xs text-navy-muted mt-1">Simpan salinan seluruh data aplikasi di perangkat ini, misalnya sebelum mengganti perangkat atau memperbarui aplikasi. Pemulihan menggantikan semua data di perangkat ini.</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" onclick="esiduBkUnduh()" class="bg-navy hover:bg-royal text-white text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">⬇ Unduh Backup Lengkap</button>
+            <label class="bg-white border border-emerald-300 text-emerald-700 text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">⬆ Pulihkan dari Berkas<input type="file" accept=".json,application/json" class="hidden" onchange="esiduBkPulihLokal(event)"></label>
+        </div>
+    </div></div>`;
+}
+function esiduBkRows() {
+    if (!esiduBk.list) return 'Daftar belum dimuat.';
+    if (!esiduBk.list.length) return 'Belum ada backup di Drive.';
+    return `<table class="doc-table"><thead><tr><th>Waktu</th><th>Nama Berkas</th><th>Ukuran</th><th>Aksi</th></tr></thead><tbody>${esiduBk.list.map(b => `<tr><td class="text-xs">${esiduBkTgl(b.at)}</td><td class="text-xs">${esiduEsc(b.name)}</td><td class="text-center text-xs">${Math.round(b.size / 1024)} KB</td>
+        <td class="text-center"><a href="${esiduEsc(b.url)}" target="_blank" rel="noopener" class="text-royal font-bold text-xs mr-2">Buka</a><button type="button" onclick="esiduBkPulih('${esiduEsc(b.id)}')" class="text-xs font-extrabold text-red-600 cursor-pointer">Pulihkan</button></td></tr>`).join('')}</tbody></table>`;
+}
+function esiduBkRender() { const el = document.getElementById('bk-list'); if (el) el.innerHTML = esiduBkRows(); }
+function esiduBkNow() {
+    if (!getGasUrl()) { showToast('URL Google Apps Script belum diisi.'); return; }
+    showToast('Membuat backup di Drive…');
+    adminKirim('backupNow', {}).then(j => { if (j.status === 'ok') { showToast(`Backup dibuat: ${j.backup.name} (${j.backup.jumlahFile} berkas).`); esiduBkList(); } else showToast('Gagal: ' + (j.message || 'tidak diketahui')); });
+}
+function esiduBkList() {
+    if (!getGasUrl()) { showToast('URL Google Apps Script belum diisi.'); return; }
+    adminKirim('listBackups', {}).then(j => { if (j.status === 'ok') { esiduBk.list = j.backups; esiduBkRender(); } else showToast('Gagal: ' + (j.message || 'tidak diketahui')); });
+}
+function esiduBkPulih(id) {
+    if (!confirm('Pulihkan data server dari backup ini? Kondisi saat ini dicadangkan otomatis lebih dulu (berlabel pra-pulih).')) return;
+    adminKirim('restoreBackup', { id }).then(j => showToast(j.status === 'ok' ? `Dipulihkan: ${j.dipulihkan} berkas. Cadangan sebelumnya: ${j.cadanganSebelumnya}. Muat ulang halaman.` : 'Gagal: ' + (j.message || 'tidak diketahui')));
+}
+function esiduBkUnduh() {
+    const salin = JSON.parse(JSON.stringify(state)); salin.auth = { role: null, teacherKey: null, studentId: null, rombelId: null };
+    const blob = new Blob([JSON.stringify({ app: 'E-SIDU Nusantara', dibuat: new Date().toISOString(), state: salin })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'esidu-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+    showToast('Backup lengkap diunduh.');
+}
+function esiduBkPulihLokal(ev) {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+        try {
+            const j = JSON.parse(rd.result), s = j.state || j;
+            if (!s || !Array.isArray(s.teachers) || !s.teacherSpaces) throw new Error('format');
+            if (!confirm(`Pulihkan ${s.teachers.length} guru dari berkas ini? Semua data di perangkat ini akan diganti.`)) return;
+            localStorage.setItem(MASTER_STORE_KEY, JSON.stringify(s)); location.reload();
+        } catch (e) { showToast('Berkas bukan backup E-SIDU yang valid.'); }
+        ev.target.value = '';
+    };
+    rd.readAsText(f);
+}
+/* data sekolah dari Drive (berlaku di semua perangkat) */
+window.addEventListener('DOMContentLoaded', () => {
+    if (!getGasUrl()) return;
+    gasAksi({ action: 'getSchool' }).then(j => {
+        if (j && j.status === 'ok' && j.school && j.school.sekolah) { state.school = j.school; esiduApplySchool(); persist(true); esiduBrand(); }
+    }).catch(() => { });
+});
 
     </script>
 </body>

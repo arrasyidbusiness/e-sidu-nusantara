@@ -1,33 +1,39 @@
-E-SIDU NUSANTARA — LANGKAH PEMASANGAN (GitHub Pages)
+E-SIDU NUSANTARA — LANGKAH PEMASANGAN
 
-1. Buat repositori BARU di GitHub bernama: e-sidu-nusantara  (publik).
-   Jangan menimpa repositori english-for-nusantara agar portal lama tetap aman.
-2. Unggah SEMUA berkas di zip ini ke akar repositori:
-   index.html, belajar.html, banner.png, og-image.jpg, .nojekyll
-   (Code.gs tidak perlu diunggah ke GitHub; itu untuk Apps Script.)
-3. Settings > Pages > Source: "Deploy from a branch" > main > / (root) > Save.
-4. Buka: https://<akun>.github.io/e-sidu-nusantara/  (tunggu 1-2 menit).
-5. Daftar guru baru: pilih "Mata Pelajaran yang Diampu" saat mendaftar.
-   Bahasa Inggris memakai alur lama; mapel lain memakai kurikulum bawaan yang bisa diedit.
-6. Sinkronisasi Drive: KOSONG sampai berkas Drive/backup baru dibuat.
-   Data tersimpan di peramban. Data lama English For Nusantara di peramban
-   yang sama akan ikut terbawa otomatis saat pertama dibuka.
+A. GITHUB PAGES
+1. Buat repositori publik bernama: e-sidu-nusantara (jangan menimpa repositori english-for-nusantara).
+2. Unggah ke akar repositori: index.html, belajar.html, config.js, banner.png, og-image.jpg,
+   Template_Perhitungan_Nilai.xlsx, .nojekyll   (Code.gs TIDAK diunggah ke GitHub).
+3. Settings > Pages > Deploy from a branch > main > / (root) > Save.
+4. Buka https://<akun>.github.io/e-sidu-nusantara/ (tunggu 1-2 menit).
 
-PEMBARUAN 2 (Data Sekolah, header, Katrol)
-- Cukup timpa index.html di repositori e-sidu-nusantara (berkas lain tidak berubah).
-- Login Admin Pusat > tab "Data Sekolah": isi nama sekolah, alamat, kota, tahun ajaran,
-  kepala sekolah, NIP, dan logo, lalu Simpan. Header semua portal ikut memakai nama/logo sekolah.
-- Portal guru kini hanya meminta profil guru dan titimangsa.
-- Menu baru "Tools Katrol Nilai" ada setelah "Daftar Nilai".
+B. BACKUP & DATABASE DI GOOGLE DRIVE (Apps Script)
+1. Buka script.google.com > Proyek baru. Hapus isi bawaan, tempel seluruh isi Code.gs, klik Simpan.
+2. Project Settings (ikon roda gigi) > Script properties > Add:
+     ADMIN_KEY = (kunci rahasia pilihan Anda; dipakai untuk Backup, Pesanan, Data Sekolah)
+3. Deploy > New deployment > jenis "Web app":
+     Execute as: Me      Who has access: Anyone
+   Klik Deploy, izinkan akses Google yang diminta, lalu SALIN URL yang berakhiran /exec.
+4. Di GitHub, buka config.js > ikon pensil > tempel URL di antara tanda kutip:
+     window.ESIDU_GAS_URL = 'https://script.google.com/macros/s/.../exec';
+   Klik Commit changes. (Cara lain, hanya untuk satu perangkat: Admin > Konfigurasi > isi URL.)
+5. Di Apps Script pilih fungsi  pasangBackupHarian  > Run (sekali saja, izinkan akses).
+   Mulai saat itu backup otomatis dibuat setiap hari sekitar pukul 02.00.
+6. Buka aplikasi > login Admin > tab Backup > "Backup Sekarang". Masukkan ADMIN_KEY bila diminta.
+   Hasilnya ada di Drive Anda: folder "E-SIDU_Nusantara_Database_Permanen" > subfolder "Backup".
 
-PEMBARUAN 3 (Menu berwarna, Ruang Pembelajaran semua mapel, Tools Penilaian dan Analisis)
-- Cukup timpa index.html di repositori e-sidu-nusantara.
-- Header halaman awal memakai nama sekolah (bawaan SMP Negeri 1 Klangenan, bisa diganti di Admin > Data Sekolah).
-- Ruang Pembelajaran: klik kartu untuk memilih mapel. Bahasa Inggris membuka belajar.html.
-- Tools Penilaian dan Analisis: tab Katrol Nilai, Perhitungan Nilai ASAS, Analisis Soal, masing-masing punya tombol Unduh Template dan Upload Excel.
+C. YANG TERSIMPAN
+- Folder database: data tiap guru (teacher_*.json), registri guru, data sekolah, dan spreadsheet
+  "Database_E_SIDU_Nusantara" berisi rekap nilai.
+- Subfolder Backup: salinan penuh bertanggal (30 terbaru disimpan, yang lama dihapus otomatis).
+- Pemulihan: Admin > Backup > Muat Daftar Backup > Pulihkan. Kondisi sebelum pemulihan
+  dicadangkan otomatis (berlabel pra-pulih).
+- Backup lokal: Admin > Backup > Unduh Backup Lengkap (berkas JSON) / Pulihkan dari Berkas.
 
-PEMBARUAN 4 (Mode gelap, Profil guru, Perhitungan Nilai, Katrol manual, Analisis Esai)
-- Cukup timpa index.html di repositori e-sidu-nusantara.
-- Tombol 🌙/☀️ ada di header (halaman awal, portal guru, portal siswa, admin); pilihan tersimpan.
-- Kartu Profil guru (lengkap dengan mapel) berada di atas judul "Satu Aplikasi...", sejajar dengan Presentasi Belajar dan Notifikasi WhatsApp.
-- Tools Penilaian dan Analisis > Perhitungan Nilai: pilih UH1 dst / STS / ASAS, isi PG + Esai atau impor file hasil ujian (kolom Nama dan Asli saja). Nilai otomatis masuk Daftar Nilai.
+D. SETELAH Code.gs DIPERBARUI
+Apps Script > Deploy > Manage deployments > ikon pensil > Version: New version > Deploy.
+URL tetap sama, config.js tidak perlu diubah.
+
+E. DATA LAMA ENGLISH FOR NUSANTARA
+Database Drive E-SIDU baru terpisah dari database lama. Data lama di peramban yang sama
+terbawa otomatis saat pertama dibuka; setelah itu tersimpan ke Drive baru saat sinkron.
