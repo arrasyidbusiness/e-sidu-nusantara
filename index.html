@@ -1723,6 +1723,17 @@
             });
         }
 
+        // Catatan siswa yang dihapus (tombstone). Siswa yang ditambahkan lagi SETELAH dihapus punya id
+        // (waktu dibuat) lebih baru, sehingga tetap muncul.
+        function terapkanTombstoneSiswa(sp, tombLain) {
+            if (!sp) return;
+            const tomb = sp.siswaHapus = sp.siswaHapus || {};
+            Object.entries(tombLain || {}).forEach(([k, t]) => { tomb[k] = Math.max(tomb[k] || 0, t); });
+            Object.entries(sp.rombels || {}).forEach(([rId, rb]) => {
+                rb.students = (rb.students || []).filter(s => !(tomb[`${rId}|${normalizeStr(s.name)}`] >= s.id));
+            });
+        }
+
         function mergeStudentRecords(local, cloud) {
             const lts = local._ts || {};
             const cts = cloud._ts || {};
@@ -6831,6 +6842,12 @@ function pdfJadwalGuru(grid, kode) {
 
         function deleteStudentFromRombel(studentId) {
             const r = getActiveRombel();
+            const sp = getActiveSpace();
+            const target = r.students.find(s => s.id === studentId);
+            if (target) {
+                sp.siswaHapus = sp.siswaHapus || {};
+                sp.siswaHapus[`${r.id}|${normalizeStr(target.name)}`] = Date.now();
+            }
             r.students = r.students.filter(s => s.id !== studentId);
             persist();
             renderWorkspace('data-kelas');
@@ -8854,6 +8871,8 @@ function pdfJadwalGuru(grid, kode) {
                 }
                 if (json && json.status === 'ok' && json.teacherSpace) {
                     const localSp = state.teacherSpaces[normEmail];
+                    terapkanTombstoneSiswa(json.teacherSpace, localSp && localSp.siswaHapus);
+                    if (localSp) terapkanTombstoneSiswa(localSp, json.teacherSpace.siswaHapus);
                     if (!localSp) {
                         state.teacherSpaces[normEmail] = json.teacherSpace;
                     } else {
@@ -8907,6 +8926,8 @@ function pdfJadwalGuru(grid, kode) {
                 if (json && json.status === 'ok' && json.teacherKey && json.teacherSpace) {
                     const tKey = normalizeStr(json.teacherKey);
                     const localSp = state.teacherSpaces[tKey];
+                    terapkanTombstoneSiswa(json.teacherSpace, localSp && localSp.siswaHapus);
+                    if (localSp) terapkanTombstoneSiswa(localSp, json.teacherSpace.siswaHapus);
                     if (!localSp) {
                         state.teacherSpaces[tKey] = json.teacherSpace;
                     } else {
@@ -9067,6 +9088,7 @@ function pdfJadwalGuru(grid, kode) {
                     const parsed = JSON.parse(ev.target.result);
                     if (parsed && parsed.rombels) {
                         ensureTkaBanksInSpace(parsed);
+                        terapkanTombstoneSiswa(parsed, state.teacherSpaces[state.auth.teacherKey]?.siswaHapus);
                         state.teacherSpaces[state.auth.teacherKey] = parsed;
                         persist(true);
                         closeDriveModal();
@@ -10486,7 +10508,13 @@ function esiduBackupHtml() {
     <div class="bg-white border border-cream-border rounded-3xl p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-display font-extrabold text-base text-navy">☁️ Backup ke Google Drive</h3>
         <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${url ? 'bg-mint-bg text-mint' : 'bg-amber-100 text-amber-800'}">${url ? 'Drive terhubung ✓' : 'Belum terhubung (isi URL Apps Script di tab Konfigurasi atau config.js)'}</span></div>
-        <p class="text-xs text-navy-muted mt-1">Satu cadangan memuat seluruh data guru, kelas, siswa, nilai, dan registri. Tersimpan di folder <b>Backup</b> pada Drive (30 terbaru disimpan). Jadwal otomatis harian pukul 02.00 diaktifkan dengan menjalankan fungsi <code>pasangBackupHarian</code> sekali di Apps Script.</p>
+        <div class="mt-3 bg-cream-soft border border-cream-border rounded-2xl p-3">
+            <label class="block text-xs font-bold text-navy mb-1">URL Web App Google Apps Script (berakhiran /exec)</label>
+            <div class="flex flex-wrap gap-2"><input type="url" id="bk-url" value="${esiduEsc(url)}" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-[16rem] border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+            <button type="button" onclick="esiduBkHubungkan()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Hubungkan &amp; Tes</button></div>
+            <p class="text-[11px] text-navy-muted mt-1.5">Tersimpan di perangkat ini. Agar otomatis di semua perangkat, tempel URL yang sama di <code>config.js</code> (lihat LANGKAH-PASANG).</p>
+        </div>
+        <p class="text-xs text-navy-muted mt-3">Satu cadangan memuat seluruh data guru, kelas, siswa, nilai, dan registri. Tersimpan di folder <b>Backup</b> pada Drive (30 terbaru disimpan). Jadwal otomatis harian pukul 02.00 diaktifkan dengan menjalankan fungsi <code>pasangBackupHarian</code> sekali di Apps Script.</p>
         <div class="flex flex-wrap gap-2 mt-3">
             <button type="button" onclick="esiduBkNow()" class="bg-royal hover:bg-royal-hover text-white text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Backup Sekarang</button>
             <button type="button" onclick="esiduBkList()" class="bg-white border border-slate-300 text-navy text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Muat Daftar Backup</button>
@@ -10537,6 +10565,7 @@ function esiduBkPulihLokal(ev) {
             const j = JSON.parse(rd.result), s = j.state || j;
             if (!s || !Array.isArray(s.teachers) || !s.teacherSpaces) throw new Error('format');
             if (!confirm(`Pulihkan ${s.teachers.length} guru dari berkas ini? Semua data di perangkat ini akan diganti.`)) return;
+            Object.entries(s.teacherSpaces).forEach(([k, sp]) => terapkanTombstoneSiswa(sp, state.teacherSpaces[k]?.siswaHapus));
             localStorage.setItem(MASTER_STORE_KEY, JSON.stringify(s)); location.reload();
         } catch (e) { showToast('Berkas bukan backup E-SIDU yang valid.'); }
         ev.target.value = '';
@@ -10550,6 +10579,22 @@ window.addEventListener('DOMContentLoaded', () => {
         if (j && j.status === 'ok' && j.school && j.school.sekolah) { state.school = j.school; esiduApplySchool(); persist(true); esiduBrand(); }
     }).catch(() => { });
 });
+
+async function esiduBkHubungkan() {
+    const u = (document.getElementById('bk-url').value || '').trim();
+    if (!/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)) { showToast('URL tidak sesuai. Salin URL Web App yang berakhiran /exec dari Deploy > Manage deployments.'); return; }
+    showToast('Menguji koneksi…');
+    try {
+        const res = await fetch(u, { method: 'POST', body: JSON.stringify({ action: 'ping' }) });
+        const j = await res.json();
+        if (!j || j.status !== 'ok') throw new Error('balasan');
+        if (!state.cloudConfig) state.cloudConfig = {};
+        state.cloudConfig.gasUrl = u; persist();
+        showToast('Terhubung ke Google Drive ✓'); renderApp();
+    } catch (e) {
+        showToast('Gagal terhubung. Pastikan Deploy: Execute as "Me", akses "Anyone", dan URL berakhiran /exec.');
+    }
+}
 
     </script>
 </body>
