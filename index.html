@@ -479,7 +479,7 @@
                     </div>
 
                     <div class="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                        <button type="button" onclick="quickDemoStudent()" class="text-xs font-extrabold text-royal hover:underline cursor-pointer">
+                        <button type="button" onclick="quickDemoStudent()" class="hidden text-xs font-extrabold text-royal hover:underline cursor-pointer">
                             ⚡ Coba Akun Demo Siswa (Ahmad Fauzan • PIN 1234)
                         </button>
                         <span class="text-[11px] text-slate-400">Akses Khusus Siswa</span>
@@ -1378,62 +1378,7 @@
                 section: sec,
                 label: `Kelas ${grade}-${sec}`,
                 classCode: code,
-                students: [
-                    {
-                        id: 101, name: 'Ahmad Fauzan Pratama', gender: 'L', pin: '1234',
-                        att: Array(30).fill('H'),
-                        scores: { 'TP 7.1': 88, 'TP 7.2': 86, 'TP 7.3': 90, 'TP 7.4': 87, 'TP 7.5': 89, 'TP 8.1': 88, 'TP 8.2': 86, 'TP 8.3': 90, 'TP 8.4': 87, 'TP 8.5': 89, 'TP 9.1': 88, 'TP 9.2': 86, 'TP 9.3': 90, 'TP 9.4': 87, 'TP 9.5': 89 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: ['TP 9.1'],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    },
-                    {
-                        id: 102, name: 'Aisyah Putri Ramadhani', gender: 'P', pin: '1234',
-                        att: Array(30).fill('H'),
-                        scores: { 'TP 7.1': 94, 'TP 7.2': 92, 'TP 7.3': 95, 'TP 7.4': 93, 'TP 7.5': 94, 'TP 8.1': 94, 'TP 8.2': 92, 'TP 8.3': 95, 'TP 8.4': 93, 'TP 8.5': 94, 'TP 9.1': 94, 'TP 9.2': 92, 'TP 9.3': 95, 'TP 9.4': 93, 'TP 9.5': 94 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: ['TP 9.1', 'TP 9.2'],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    },
-                    {
-                        id: 103, name: 'Bima Sakti Nugraha', gender: 'L', pin: '1234',
-                        att: Array.from({ length: 30 }, (_, idx) => (idx === 3 ? 'I' : idx === 11 ? 'S' : 'H')),
-                        scores: { 'TP 7.1': 78, 'TP 7.2': 76, 'TP 7.3': 80, 'TP 7.4': 79, 'TP 7.5': 81, 'TP 8.1': 78, 'TP 8.2': 76, 'TP 8.3': 80, 'TP 8.4': 79, 'TP 8.5': 81, 'TP 9.1': 78, 'TP 9.2': 76, 'TP 9.3': 80, 'TP 9.4': 79, 'TP 9.5': 81 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: [],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    },
-                    {
-                        id: 104, name: 'Citra Dewi Lestari', gender: 'P', pin: '1234',
-                        att: Array(30).fill('H'),
-                        scores: { 'TP 7.1': 85, 'TP 7.2': 87, 'TP 7.3': 84, 'TP 7.4': 86, 'TP 7.5': 88, 'TP 8.1': 85, 'TP 8.2': 87, 'TP 8.3': 84, 'TP 8.4': 86, 'TP 8.5': 88, 'TP 9.1': 85, 'TP 9.2': 87, 'TP 9.3': 84, 'TP 9.4': 86, 'TP 9.5': 88 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: ['TP 9.1'],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    },
-                    {
-                        id: 105, name: 'Dimas Arya Saputra', gender: 'L', pin: '1234',
-                        att: Array.from({ length: 30 }, (_, idx) => (idx === 6 ? 'A' : 'H')),
-                        scores: { 'TP 7.1': 81, 'TP 7.2': 80, 'TP 7.3': 82, 'TP 7.4': 81, 'TP 7.5': 83, 'TP 8.1': 81, 'TP 8.2': 80, 'TP 8.3': 82, 'TP 8.4': 81, 'TP 8.5': 83, 'TP 9.1': 81, 'TP 9.2': 80, 'TP 9.3': 82, 'TP 9.4': 81, 'TP 9.5': 83 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: [],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    },
-                    {
-                        id: 106, name: 'Nabila Khairunnisa', gender: 'P', pin: '1234',
-                        att: Array(30).fill('H'),
-                        scores: { 'TP 7.1': 91, 'TP 7.2': 90, 'TP 7.3': 92, 'TP 7.4': 91, 'TP 7.5': 93, 'TP 8.1': 91, 'TP 8.2': 90, 'TP 8.3': 92, 'TP 8.4': 91, 'TP 8.5': 93, 'TP 9.1': 91, 'TP 9.2': 90, 'TP 9.3': 92, 'TP 9.4': 91, 'TP 9.5': 93 },
-                        sts1: 0, sas1: 0, sts2: 0, sas2: 0,
-                        completedChapters: ['TP 9.1', 'TP 9.2'],
-                        lkpdSubmissions: {},
-                        examResults: {}
-                    }
-                ],
+                students: [],
                 journals: [
                     {
                         id: 1, sem: 1, date: '2026-07-20', jam: '1-2',
@@ -1693,6 +1638,12 @@
         }
 
         let state = loadPermanentOrMigratedState();
+        // Bersihkan siswa demo yang sudah terlanjur tersimpan di perangkat ini
+        Object.values(state.teacherSpaces || {}).forEach(sp => terapkanTombstoneSiswa(sp));
+        if (state.auth && state.auth.role === 'student') {
+            const rb = state.teacherSpaces[state.auth.teacherKey]?.rombels?.[state.auth.rombelId];
+            if (!rb || !rb.students.some(s => s.id === state.auth.studentId)) state.auth.role = null;
+        }
         if (!state.cloudConfig) state.cloudConfig = { gasUrl: DEFAULT_GAS_URL, oauthClientId: DEFAULT_OAUTH_ID };
         if (!state.cloudConfig.gasUrl) state.cloudConfig.gasUrl = DEFAULT_GAS_URL;
 
@@ -1725,12 +1676,18 @@
 
         // Catatan siswa yang dihapus (tombstone). Siswa yang ditambahkan lagi SETELAH dihapus punya id
         // (waktu dibuat) lebih baru, sehingga tetap muncul.
+        // Siswa contoh bawaan versi lama (id 101-106). Siswa input guru ber-id waktu, jadi tidak ikut terhapus.
+        function isSiswaDemo(s) {
+            const demo = { 101: 'Ahmad Fauzan Pratama', 102: 'Aisyah Putri Ramadhani', 103: 'Bima Sakti Nugraha', 104: 'Citra Dewi Lestari', 105: 'Dimas Arya Saputra', 106: 'Nabila Khairunnisa' };
+            return demo[s.id] === s.name;
+        }
+
         function terapkanTombstoneSiswa(sp, tombLain) {
             if (!sp) return;
             const tomb = sp.siswaHapus = sp.siswaHapus || {};
             Object.entries(tombLain || {}).forEach(([k, t]) => { tomb[k] = Math.max(tomb[k] || 0, t); });
             Object.entries(sp.rombels || {}).forEach(([rId, rb]) => {
-                rb.students = (rb.students || []).filter(s => !(tomb[`${rId}|${normalizeStr(s.name)}`] >= s.id));
+                rb.students = (rb.students || []).filter(s => !isSiswaDemo(s) && !(tomb[`${rId}|${normalizeStr(s.name)}`] >= s.id));
             });
         }
 
