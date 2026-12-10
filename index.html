@@ -9929,13 +9929,12 @@ function esiduMapelDetail(k, g) {
 /* =========================================================================
    TOOLS PENILAIAN DAN ANALISIS: Katrol Nilai | Perhitungan Nilai ASAS | Analisis Soal
    ========================================================================= */
-const esiduTool = { tab: 'katrol' };
+const esiduTool = { tab: 'asas' };
 function esiduToolTab(t) { esiduTool.tab = t; renderWorkspace('katrol-nilai'); }
 function esiduToolsHtml(sp, r) {
-    const tabs = [['katrol', '⬆️ Katrol Nilai', 'from-teal-400 via-cyan-500 to-indigo-600'], ['asas', '🧮 Perhitungan Nilai', 'from-amber-400 via-orange-500 to-pink-600'], ['analisis', '📊 Analisis Soal', 'from-fuchsia-500 via-purple-500 to-indigo-600']];
+    const tabs = [['asas', '🧮 Perhitungan Nilai', 'from-amber-400 via-orange-500 to-pink-600'], ['analisis', '📊 Analisis Soal', 'from-fuchsia-500 via-purple-500 to-indigo-600']];
     const bar = `<div class="no-print flex flex-wrap gap-2 mb-3">${tabs.map(t => `<button type="button" onclick="esiduToolTab('${t[0]}')" class="px-4 py-2 rounded-2xl text-xs font-extrabold cursor-pointer text-white shadow bg-gradient-to-br ${t[2]} ${esiduTool.tab === t[0] ? 'ring-2 ring-offset-2 ring-navy' : 'opacity-80 hover:opacity-100'}">${t[1]}</button>`).join('')}</div>`;
-    const body = esiduTool.tab === 'asas' ? esiduAsasHtml(sp, r) : esiduTool.tab === 'analisis' ? esiduAnaHtml(sp, r) : esiduKatrolHtml(sp, r) + esiduKatrolXlsxBar();
-    return bar + body;
+    return bar + (esiduTool.tab === 'analisis' ? esiduAnaHtml(sp, r) : esiduAsasHtml(sp, r));
 }
 
 /* ---- Util Excel ---- */
@@ -9988,35 +9987,36 @@ function esiduKatrolUnggah(ev) {
     });
 }
 
-/* ---- 2. Perhitungan Nilai (UH, STS, ASAS: PG + Esai -> sinkron ke Daftar Nilai) ---- */
+/* ---- 2. Perhitungan Nilai (format ASAS: PG + Esai + Katrol otomatis/manual -> Hasil Akhir tersinkron ke Daftar Nilai) ---- */
 const esiduHit = { k: null };
 function esiduHitDaftar(sp) {
     const sem = esiduSemKey(sp), tps = getFilteredTps(sp, sp.activeGrade, sp.activeSemester);
     return tps.map((t, i) => ({ k: 'UH:' + t.code, label: `UH${i + 1} (${t.code})`, tp: t.code }))
-        .concat([{ k: 'STS' + sem, label: `STS Sem ${sem}`, f: 'sts' + sem }, { k: 'SAS' + sem, label: `ASAS Sem ${sem}`, f: 'sas' + sem }]);
+        .concat([{ k: 'STS' + sem, label: `STS Semester ${sem}`, f: 'sts' + sem }, { k: 'SAS' + sem, label: `ASAS Semester ${sem}`, f: 'sas' + sem }]);
 }
 function esiduHitStore(r) { if (!r.hitung) r.hitung = { cfg: {}, data: {} }; return r.hitung; }
 function esiduHitCfg(r, k) {
     const H = esiduHitStore(r);
-    if (!H.cfg[k]) H.cfg[k] = { nPG: 35, nES: 0, maxES: 10, bPG: 70, bES: 30 };
+    if (!H.cfg[k]) H.cfg[k] = { bPG: 70, bES: 30, maxPG: 100, maxES: 10, kktp: getKktp(), bonus: 2, auto: 1, global: 0, maxFinal: 100 };
     return H.cfg[k];
 }
-function esiduHitNilai(e, c) {
-    if (!e) return null;
+const esiduR2 = v => Math.round(v * 100) / 100;
+function esiduHitHitung(e, c) {
     const ada = v => v !== null && v !== undefined && v !== '';
-    if (ada(e.o)) return Math.max(0, Math.min(100, Math.round(Number(e.o) * 100) / 100));
-    if (!ada(e.b) && !ada(e.e)) return null;
-    const pg = c.nPG > 0 ? Math.min(100, (Number(e.b) || 0) / c.nPG * 100) : 0;
-    const es = (c.nES > 0 && c.maxES > 0) ? Math.min(100, (Number(e.e) || 0) / (c.nES * c.maxES) * 100) : 0;
-    const v = c.nES > 0 ? (pg * c.bPG + es * c.bES) / ((c.bPG + c.bES) || 1) : pg;
-    return Math.round(v * 100) / 100;
+    if (!e || (!ada(e.pg) && !ada(e.es))) return null;
+    const nPG = c.maxPG > 0 ? (Number(e.pg) || 0) / c.maxPG * 100 * c.bPG / 100 : 0;
+    const nES = c.maxES > 0 ? (Number(e.es) || 0) / c.maxES * 100 * c.bES / 100 : 0;
+    const asli = esiduR2(nPG + nES);
+    const kat = (c.auto && (asli + c.global) < c.kktp) ? esiduR2(c.kktp + c.bonus - (asli + c.global)) : 0;
+    const akhir = Math.round(Math.min(c.maxFinal, Math.max(0, asli + c.global + kat + (ada(e.km) ? Number(e.km) : 0))));
+    return { nPG: esiduR2(nPG), nES: esiduR2(nES), asli, kat, akhir, ket: akhir >= c.kktp ? 'Tuntas' : 'Remedial' };
 }
 function esiduHitSyncJenis(sp, r, j) {
     const H = esiduHitStore(r), c = esiduHitCfg(r, j.k), d = H.data[j.k] || {}; let n = 0;
     r.students.forEach(s => {
-        const v = esiduHitNilai(d[s.id], c); if (v === null) return;
-        if (j.tp) { if (!s.scores) s.scores = {}; s.scores[j.tp] = v; touchField(s, 'scores.' + j.tp); }
-        else { s[j.f] = v; touchField(s, j.f); }
+        const x = esiduHitHitung(d[s.id], c); if (!x) return;
+        if (j.tp) { if (!s.scores) s.scores = {}; s.scores[j.tp] = x.akhir; touchField(s, 'scores.' + j.tp); }
+        else { s[j.f] = x.akhir; touchField(s, j.f); }
         n++;
     });
     return n;
@@ -10030,51 +10030,69 @@ function esiduHitPilih(k) { esiduHit.k = k; renderWorkspace('katrol-nilai'); }
 function esiduHitJenis(sp) { const l = esiduHitDaftar(sp); return l.find(x => x.k === esiduHit.k) || l[0]; }
 function esiduHitSetCfg(f, v) {
     const sp = getActiveSpace(), r = getActiveRombel(sp), j = esiduHitJenis(sp), c = esiduHitCfg(r, j.k);
-    c[f] = Math.max(0, Number(v) || 0); esiduHitSyncJenis(sp, r, j); persist(); renderWorkspace('katrol-nilai');
+    c[f] = f === 'auto' ? (v ? 1 : 0) : Math.max(0, Number(v) || 0);
+    esiduHitSyncJenis(sp, r, j); persist(); renderWorkspace('katrol-nilai');
 }
 function esiduHitSet(sid, f, v) {
     const sp = getActiveSpace(), r = getActiveRombel(sp), j = esiduHitJenis(sp), H = esiduHitStore(r);
-    const d = H.data[j.k] || (H.data[j.k] = {}), e = d[sid] || (d[sid] = { b: null, e: null, o: null });
+    const d = H.data[j.k] || (H.data[j.k] = {}), e = d[sid] || (d[sid] = { pg: null, es: null, km: null });
     e[f] = (v === '' || v === null) ? null : Math.max(0, Number(v));
-    if (f === 'o' && e.o !== null) e.o = Math.min(100, e.o);
     esiduHitSyncJenis(sp, r, j); persist(); renderWorkspace('katrol-nilai');
 }
 function esiduAsasHtml(sp, r) {
-    const list = esiduHitDaftar(sp), j = esiduHitJenis(sp), c = esiduHitCfg(r, j.k), d = (esiduHitStore(r).data[j.k]) || {};
-    const kktp = getKktp(sp), inp = 'w-14 text-center border border-slate-300 rounded py-0.5 bg-white font-bold';
-    const cfg = (f, label, mx) => `<label>${label} <input type="number" min="0" ${mx ? 'max="' + mx + '"' : ''} value="${c[f]}" onchange="esiduHitSetCfg('${f}', this.value)" class="${inp}"></label>`;
-    const val = (v) => v === null || v === undefined ? '' : v;
-    const body = r.students.map((s, i) => {
-        const e = d[s.id] || { b: null, e: null, o: null }, nil = esiduHitNilai(d[s.id], c);
-        const pg = c.nPG > 0 && e.b != null && e.b !== '' ? (Math.min(100, e.b / c.nPG * 100)).toFixed(1) : '';
-        const es = c.nES > 0 && c.maxES > 0 && e.e != null && e.e !== '' ? (Math.min(100, e.e / (c.nES * c.maxES) * 100)).toFixed(1) : '';
-        const tersimpan = j.tp ? (s.scores && s.scores[j.tp]) : s[j.f];
-        return `<tr><td class="text-center">${i + 1}</td><td class="text-center text-xs">${esiduEsc(s.nis || '')}</td><td>${esiduEsc(s.name)}</td>
-        <td class="text-center"><input type="number" min="0" max="${c.nPG}" value="${val(e.b)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'b', this.value)" class="${inp}"></td>
-        <td class="text-center text-xs">${pg}</td>
-        <td class="text-center"><input type="number" min="0" value="${val(e.e)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'e', this.value)" class="${inp}"></td>
-        <td class="text-center text-xs">${es}</td>
-        <td class="text-center"><input type="number" min="0" max="100" step="0.01" value="${val(e.o)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'o', this.value)" class="w-16 text-center border border-indigo-300 rounded py-0.5 bg-indigo-50 font-bold"></td>
-        <td class="text-center font-extrabold ${nil !== null && nil < kktp ? 'text-red-600' : 'text-mint'}">${nil === null ? '-' : nil}</td>
-        <td class="text-center text-xs">${tersimpan === undefined ? '-' : tersimpan}</td></tr>`;
-    }).join('') || '<tr><td colspan="10" class="text-center">Belum ada siswa.</td></tr>';
-    return `<div class="no-print bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 text-xs text-navy space-y-2.5">
-        <p><strong>Perhitungan Nilai — ${esiduEsc(r.label)}.</strong> Pilih penilaian (UH1 dst, STS, ASAS), isi jumlah benar Pilihan Ganda dan skor Esai, atau impor nilai asli dari file. Nilai akhir otomatis <b>tersinkron ke Daftar Nilai</b> sesuai nama siswa.</p>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label class="font-extrabold">Penilaian:
-                <select onchange="esiduHitPilih(this.value)" class="border border-amber-300 rounded py-1 px-2 bg-white font-bold">${list.map(x => `<option value="${x.k}" ${x.k === j.k ? 'selected' : ''}>${esiduEsc(x.label)}</option>`).join('')}</select></label>
-            ${cfg('nPG', 'Jumlah soal PG')}${cfg('nES', 'Jumlah soal Esai')}${cfg('maxES', 'Skor maks/Esai')}${cfg('bPG', 'Bobot PG %', 100)}${cfg('bES', 'Bobot Esai %', 100)}
+    const list = esiduHitDaftar(sp), j = esiduHitJenis(sp), c = esiduHitCfg(r, j.k), d = esiduHitStore(r).data[j.k] || {};
+    const Y = 'background:#fef9c3', val = v => (v === null || v === undefined) ? '' : v;
+    const lab = 'background:#eff6ff;color:#1e3a8a;font-weight:800;padding:4px 8px;border:1px solid #bfdbfe';
+    const cfgIn = (f, w) => `<input type="number" min="0" step="any" value="${c[f]}" onchange="esiduHitSetCfg('${f}', this.value)" style="${Y};width:${w || 64}px;text-align:center;font-weight:800;border:1px solid #fde047;border-radius:6px;padding:2px">`;
+    const info = (k, v) => `<tr><td style="background:#f1f5f9;color:#1e293b;font-weight:800;padding:4px 8px;border:1px solid #e2e8f0">${k}</td><td style="padding:4px 8px;border:1px solid #e2e8f0">${esiduEsc(v)}</td></tr>`;
+    const rows = r.students.map((s, i) => {
+        const e = d[s.id] || {}, x = esiduHitHitung(d[s.id], c), z = i % 2 ? '#f8fafc' : '#ffffff';
+        const td = (cls, st, t) => `<td class="text-center ${cls}" style="${st}">${t}</td>`;
+        return `<tr style="background:${z}"><td class="text-center">${i + 1}</td><td class="text-center text-xs">${esiduEsc(s.nis || '')}</td><td>${esiduEsc(s.name)}</td>
+        <td class="text-center" style="${Y}"><input type="number" min="0" step="any" value="${val(e.pg)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'pg', this.value)" style="${Y};width:60px;text-align:center;border:1px solid #fde047;border-radius:6px"></td>
+        <td class="text-center" style="${Y}"><input type="number" min="0" step="any" value="${val(e.es)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'es', this.value)" style="${Y};width:60px;text-align:center;border:1px solid #fde047;border-radius:6px"></td>
+        ${td('', 'background:#ecfeff;color:#155e75', x ? x.nPG : '')}${td('', 'background:#fdf4ff;color:#86198f', x ? x.nES : '')}${td('font-extrabold', 'background:#eef2ff;color:#3730a3', x ? x.asli : '')}
+        ${td('', 'background:#f0fdf4;color:#166534', x ? x.kat : '')}
+        <td class="text-center" style="${Y}"><input type="number" min="0" step="any" value="${val(e.km)}" onchange="esiduHitSet(${JSON.stringify(s.id)}, 'km', this.value)" style="${Y};width:56px;text-align:center;border:1px solid #fde047;border-radius:6px"></td>
+        ${td('font-extrabold', 'background:#dbeafe;color:#1e3a8a', x ? x.akhir : '')}
+        ${td('font-extrabold text-xs', x ? (x.ket === 'Tuntas' ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b') : '', x ? x.ket : '')}</tr>`;
+    }).join('') || '<tr><td colspan="12" class="text-center">Belum ada siswa.</td></tr>';
+    const hs = r.students.map(s => esiduHitHitung(d[s.id], c)).filter(Boolean);
+    const col = f => hs.map(x => x[f]);
+    const st = (fn) => ['nPG', 'nES', 'asli', 'kat'].map(f => `<td class="text-center font-extrabold">${hs.length ? esiduR2(fn(col(f))) : 0}</td>`).join('') + '<td></td>' + `<td class="text-center font-extrabold" style="background:#dbeafe">${hs.length ? esiduR2(fn(col('akhir'))) : 0}</td>`;
+    const avg = a => a.reduce((p, q) => p + q, 0) / (a.length || 1);
+    const tuntas = hs.filter(x => x.ket === 'Tuntas').length;
+    const foot = (label, fn, ket) => `<tr style="background:#e0e7ff"><td colspan="3" class="font-extrabold">${label}</td><td></td><td></td>${st(fn)}<td class="text-center font-extrabold text-xs">${ket}</td></tr>`;
+    return `<div class="no-print rounded-2xl overflow-hidden border border-slate-200 mb-3 text-xs">
+        <div style="background:#1e3a8a;color:#fff;padding:10px 14px"><p class="font-extrabold text-sm">DAFTAR NILAI ${esiduEsc(j.label.toUpperCase())}</p>
+            <p style="color:#e2e8f0">Pengolahan nilai otomatis: PG + Esai + Katrol otomatis (KKTP) + Katrol manual → Hasil Akhir, tersinkron ke Daftar Nilai.</p></div>
+        <div class="flex flex-wrap gap-3 p-3 bg-white">
+            <table style="border-collapse:collapse"><tbody>${info('Mata Pelajaran', sp.profile.mapel || 'Bahasa Inggris')}${info('Kelas', r.label)}${info('Guru Pengampu', sp.profile.nama)}
+                <tr><td style="background:#f1f5f9;color:#1e293b;font-weight:800;padding:4px 8px;border:1px solid #e2e8f0">Penilaian</td><td style="padding:2px 4px;border:1px solid #e2e8f0"><select onchange="esiduHitPilih(this.value)" class="border border-slate-300 rounded py-1 px-2 bg-white font-bold">${list.map(x => `<option value="${x.k}" ${x.k === j.k ? 'selected' : ''}>${esiduEsc(x.label)}</option>`).join('')}</select></td></tr></tbody></table>
+            <div class="flex-1 min-w-[22rem]"><div style="background:#2563eb;color:#fff;font-weight:800;padding:4px 8px">PENGATURAN BOBOT &amp; KATROL OTOMATIS (ubah sel kuning)</div>
+                <table style="border-collapse:collapse;width:100%"><tbody>
+                    <tr><td style="${lab}">Bobot PG (%)</td><td>${cfgIn('bPG')}</td><td style="${lab}">Bobot Esai (%)</td><td>${cfgIn('bES')}</td><td style="font-weight:800">${c.bPG + c.bES}%</td></tr>
+                    <tr><td style="${lab}">Skor Maksimal PG</td><td>${cfgIn('maxPG')}</td><td style="${lab}">Skor Maksimal Esai</td><td>${cfgIn('maxES')}</td><td>${cfgIn('maxFinal')}</td></tr>
+                    <tr><td style="${lab}">KKTP / KKM</td><td>${cfgIn('kktp')}</td><td style="${lab}">Bonus di Atas KKTP (+)</td><td>${cfgIn('bonus')}</td><td style="background:#f0fdf4;color:#166534;font-weight:800;text-align:center">${c.kktp + c.bonus}</td></tr>
+                    <tr><td style="${lab}">Katrol Otomatis &lt; KKTP</td><td><select onchange="esiduHitSetCfg('auto', this.value === '1')" style="${Y};font-weight:800;border:1px solid #fde047;border-radius:6px;padding:2px"><option value="1" ${c.auto ? 'selected' : ''}>AKTIF</option><option value="0" ${c.auto ? '' : 'selected'}>NONAKTIF</option></select></td><td style="${lab}">Katrol Global (+Poin)</td><td>${cfgIn('global')}</td><td class="text-slate-500">KKTP+${c.bonus}</td></tr>
+                </tbody></table></div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="esiduHitUnduh()" class="bg-white hover:bg-slate-50 border border-slate-300 font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">⬇ Unduh Template</button>
+        <div class="flex flex-wrap items-center gap-2 p-3 bg-slate-50 border-t border-slate-200">
+            <button type="button" onclick="esiduHitUnduh()" class="bg-white hover:bg-slate-50 border border-slate-300 font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">⬇ Unduh Data Kelas (Excel)</button>
+            <a href="Template_Perhitungan_Nilai.xlsx" download class="bg-white hover:bg-slate-50 border border-slate-300 font-extrabold px-3 py-1.5 rounded-xl">⬇ Template Berwarna (kosong)</a>
             <label class="bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-700 font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">⬆ Upload File Nilai<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="esiduHitUnggah(event)"></label>
-            <input type="text" id="hit-link" placeholder="Tempel link Google Sheet / Drive (opsional)" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white w-64">
+            <input type="text" id="hit-link" placeholder="Link Google Sheet (opsional)" class="border border-slate-300 rounded-xl px-3 py-1.5 bg-white w-52">
             <button type="button" onclick="esiduHitLink()" class="bg-white hover:bg-blue-50 border border-blue-300 text-royal font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">Baca dari Link</button>
             <button type="button" onclick="esiduHitSyncSemua()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3 py-1.5 rounded-xl cursor-pointer">Sinkronkan Semua ke Daftar Nilai</button>
         </div>
-        <p class="text-slate-600">Nilai Akhir = (Nilai PG × bobot PG + Nilai Esai × bobot Esai); jika tidak ada soal Esai, hanya PG. Kolom <b>Nilai Asli</b> (biru) mengganti hitungan, dipakai saat impor file hasil ujian: hanya <b>Nama</b> dan kolom <b>Asli</b> yang dibaca.</p>
+        <p class="p-3 text-slate-600 bg-white border-t border-slate-200">Jika Nilai Asli &lt; KKTP, Katrol Otomatis menambah poin hingga KKTP + bonus. Katrol Manual (kuning) bisa diketik per siswa. File hasil ujian (CBT) cukup memuat <b>Nama</b> dan <b>Asli</b>; nilai Asli masuk ke kolom PG. Skor Esai diketik atau diimpor dari template.</p>
     </div>
-    <div class="overflow-x-auto"><table class="doc-table"><thead><tr><th class="w-10">No</th><th>NIS</th><th>Nama Siswa</th><th>PG Benar</th><th>Nilai PG</th><th>Skor Esai</th><th>Nilai Esai</th><th>Nilai Asli</th><th>Nilai Akhir</th><th>Di Daftar Nilai</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    <div class="overflow-x-auto"><table class="doc-table"><thead>
+        <tr><th rowspan="2" class="w-10">No</th><th rowspan="2">No. Peserta</th><th rowspan="2">Nama Siswa</th><th colspan="2">Input Skor Mentah</th><th colspan="3">Konversi &amp; Nilai Asli (Otomatis)</th><th colspan="4">Katrol Otomatis / Manual &amp; Hasil Akhir Rapor</th></tr>
+        <tr><th>PG</th><th>Esai</th><th>Nilai PG</th><th>Nilai Esai</th><th>Nilai Asli</th><th>Katrol Otomatis (+Poin)</th><th>Katrol Manual (+Poin)</th><th>Hasil Akhir / Rapor</th><th>Keterangan</th></tr></thead>
+        <tbody>${rows}
+        ${foot('RATA-RATA KELAS', avg, 'Tuntas: ' + tuntas)}${foot('NILAI TERTINGGI', a => a.length ? Math.max(...a) : 0, 'Remedial: ' + (hs.length - tuntas))}${foot('NILAI TERENDAH', a => a.length ? Math.min(...a) : 0, hs.length ? Math.round(tuntas / hs.length * 100) + '% tuntas' : '-')}
+        </tbody></table></div>`;
 }
 function esiduNorm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function esiduCariNama(r, nama, nis) {
@@ -10085,26 +10103,38 @@ function esiduCariNama(r, nama, nis) {
     return s || null;
 }
 function esiduParseNilai(aoa) {
+    const L = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
     let hi = -1;
-    for (let i = 0; i < Math.min(aoa.length, 40); i++) if (aoa[i].some(c => String(c).trim().toLowerCase() === 'nama')) { hi = i; break; }
+    for (let i = 0; i < Math.min(aoa.length, 40); i++) if (aoa[i].some(c => ['nama', 'nama siswa'].includes(L(c)))) { hi = i; break; }
     if (hi < 0) return null;
-    const lab = j => [aoa[hi][j], (aoa[hi + 1] || [])[j]].map(x => String(x == null ? '' : x).trim().toLowerCase());
-    const cols = aoa[hi].length; let cN = -1, cAsli = -1, cNis = -1, cB = -1, cE = -1, mulai = hi + 1;
+    const cols = Math.max(...aoa.slice(hi, hi + 3).map(r => r.length));
+    const lab = j => [L(aoa[hi][j]), L((aoa[hi + 1] || [])[j])];
+    let cN = -1, cNis = -1, cAsli = -1, cPG = -1, cES = -1, cKM = -1, format2 = false;
     for (let j = 0; j < cols; j++) {
-        const [u, w] = lab(j);
-        if (u === 'nama') cN = j;
-        if (u === 'nis' || u === 'no. peserta' || u === 'no peserta') cNis = j;
-        if (w === 'asli' || u === 'asli' || u === 'nilai_asli' || u === 'nilai asli' || u === 'nilai akhir') { cAsli = j; if (w === 'asli') mulai = hi + 2; }
-        if (u === 'pg_benar' || u === 'pg benar') cB = j;
-        if (u === 'skor_essay' || u === 'skor_esai' || u === 'skor esai' || u === 'skor essay') cE = j;
+        const [u, w] = lab(j), any = x => u === x || w === x;
+        if (u === 'nama' || u === 'nama siswa') cN = j;
+        if (any('no. peserta') || any('no peserta') || any('nis')) cNis = j;
+        if (any('essay') || any('esai') || any('skor_esai') || any('skor essay')) { cES = j; format2 = true; }
+        if (u.startsWith('katrol manual') || w.startsWith('katrol manual')) cKM = j;
+        if (w === 'asli' || u === 'asli') cAsli = j;
+    }
+    if (format2) for (let j = 0; j < cols; j++) { const [u, w] = lab(j); if (w === 'pg' || u === 'pg') { cPG = j; break; } }
+    const cfg = {};
+    const num = v => { const t = String(v).replace(',', '.').trim(); return t !== '' && !isNaN(Number(t)) ? Number(t) : null; };
+    for (let i = 0; i < Math.min(hi, 12); i++) for (let j = 0; j < aoa[i].length; j++) {
+        const t = L(aoa[i][j]); let key = null;
+        if (t.startsWith('bobot pg')) key = 'bPG'; else if (t.startsWith('bobot essay') || t.startsWith('bobot esai')) key = 'bES';
+        else if (t.startsWith('skor maksimal pg')) key = 'maxPG'; else if (t.startsWith('skor maksimal essay') || t.startsWith('skor maksimal esai')) key = 'maxES';
+        else if (t.startsWith('kktp')) key = 'kktp'; else if (t.startsWith('bonus')) key = 'bonus'; else if (t.startsWith('katrol global')) key = 'global';
+        if (key) for (let q = j + 1; q < Math.min(j + 4, aoa[i].length); q++) { const n = num(aoa[i][q]); if (n !== null) { cfg[key] = (key === 'bPG' || key === 'bES') && n <= 1 ? n * 100 : n; break; } }
     }
     const out = [];
-    for (let i = mulai; i < aoa.length; i++) {
-        const row = aoa[i], nama = String(row[cN] || '').trim(); if (!nama) continue;
-        const g = c => { if (c < 0) return null; const v = String(row[c]).trim().replace(',', '.'); return v === '' || isNaN(Number(v)) ? null : Number(v); };
-        out.push({ nama, nis: cNis >= 0 ? String(row[cNis] || '').trim() : '', asli: g(cAsli), b: g(cB), e: g(cE) });
+    for (let i = hi + 1; i < aoa.length; i++) {
+        const row = aoa[i], nama = String(row[cN] == null ? '' : row[cN]).trim(); if (!nama) continue;
+        const g = c => c < 0 ? null : num(row[c]);
+        out.push({ nama, nis: cNis >= 0 ? String(row[cNis] == null ? '' : row[cNis]).trim() : '', pg: format2 ? g(cPG) : g(cAsli), es: format2 ? g(cES) : null, km: format2 ? g(cKM) : null });
     }
-    return out;
+    return { list: out, cfg, format2 };
 }
 function esiduXlsxAoa(buf, cb) {
     try { const wb = XLSX.read(buf, { type: 'array' }); cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); }
@@ -10112,19 +10142,19 @@ function esiduXlsxAoa(buf, cb) {
 }
 function esiduHitTerapkan(aoa) {
     const sp = getActiveSpace(), r = getActiveRombel(sp), j = esiduHitJenis(sp), H = esiduHitStore(r);
-    const list = esiduParseNilai(aoa); if (!list) { showToast('Kolom "Nama" tidak ditemukan pada berkas.'); return; }
+    const P = esiduParseNilai(aoa); if (!P) { showToast('Kolom "Nama" tidak ditemukan pada berkas.'); return; }
+    const c = esiduHitCfg(r, j.k); Object.keys(P.cfg).forEach(k => { c[k] = P.cfg[k]; });
     const d = H.data[j.k] || (H.data[j.k] = {}); let n = 0; const miss = [];
-    list.forEach(x => {
+    P.list.forEach(x => {
+        if (x.pg === null && x.es === null && x.km === null) return;
         const s = esiduCariNama(r, x.nama, x.nis);
-        if (!s) { if (x.asli !== null || x.b !== null) miss.push(x.nama); return; }
-        if (x.asli === null && x.b === null && x.e === null) return;
-        const e = d[s.id] || (d[s.id] = { b: null, e: null, o: null });
-        if (x.asli !== null) e.o = Math.max(0, Math.min(100, x.asli));
-        if (x.b !== null) e.b = x.b; if (x.e !== null) e.e = x.e;
+        if (!s) { miss.push(x.nama); return; }
+        const e = d[s.id] || (d[s.id] = { pg: null, es: null, km: null });
+        if (x.pg !== null) e.pg = x.pg; if (x.es !== null) e.es = x.es; if (x.km !== null) e.km = x.km;
         n++;
     });
     esiduHitSyncJenis(sp, r, j); persist(); renderWorkspace('katrol-nilai');
-    showToast(`${j.label}: ${n} siswa diimpor dan disinkronkan.` + (miss.length ? ` Tidak cocok nama: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}` : ''));
+    showToast(`${j.label}: ${n} siswa diimpor (${P.format2 ? 'format template' : 'kolom Asli → PG'}) dan disinkronkan.` + (miss.length ? ` Nama tidak cocok: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}` : ''));
 }
 function esiduHitUnggah(ev) {
     const f = ev.target.files && ev.target.files[0]; if (!f || !ensureXlsx()) return;
@@ -10138,11 +10168,44 @@ async function esiduHitLink() {
         const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
         if (!res.ok) throw new Error('http ' + res.status);
         esiduXlsxAoa(await res.arrayBuffer(), esiduHitTerapkan);
-    } catch (e) { showToast('Tautan tidak bisa dibaca langsung dari peramban (file harus Google Sheet yang dibagikan publik). Unduh file lalu gunakan Upload File Nilai.'); }
+    } catch (e) { showToast('Tautan tidak bisa dibaca langsung dari peramban (harus Google Sheet yang dibagikan publik). Unduh file lalu gunakan Upload File Nilai.'); }
 }
 function esiduHitUnduh() {
+    if (!ensureXlsx()) return;
     const sp = getActiveSpace(), r = getActiveRombel(sp), j = esiduHitJenis(sp), c = esiduHitCfg(r, j.k), d = esiduHitStore(r).data[j.k] || {};
-    esiduXlsxUnduh([['NIS', 'Nama', 'PG_Benar', 'Skor_Esai', 'Nilai_Asli']].concat(r.students.map(s => { const e = d[s.id] || {}; return [s.nis || '', s.name, e.b == null ? '' : e.b, e.e == null ? '' : e.e, e.o == null ? '' : e.o]; })), 'Nilai', `Template_Nilai_${j.label.replace(/[^A-Za-z0-9]+/g, '_')}_${r.label}.xlsx`);
+    const N = r.students.length, f0 = 12, fN = f0 + N - 1, A = [];
+    const row = (n) => { const a = new Array(12).fill(''); return a; };
+    const put = (ri, ci, v) => { while (A.length <= ri) A.push(row()); A[ri][ci] = v; };
+    put(0, 0, `DAFTAR NILAI ${j.label.toUpperCase()}`); put(1, 0, 'Pengolahan Nilai Otomatis: PG + Essay + Katrol Otomatis (KKTP) + Katrol Manual');
+    put(3, 0, 'Mata Pelajaran'); put(3, 2, sp.profile.mapel || 'Bahasa Inggris'); put(4, 0, 'Kelas'); put(4, 2, r.label); put(5, 0, 'Guru Pengampu'); put(5, 2, sp.profile.nama); put(6, 0, 'Penilaian'); put(6, 2, j.label);
+    put(3, 5, 'PENGATURAN BOBOT & KATROL OTOMATIS (UBAH SEL KUNING)');
+    put(4, 5, 'Bobot PG (%)'); put(4, 7, c.bPG / 100); put(4, 8, 'Bobot Essay (%)'); put(4, 10, c.bES / 100); put(4, 11, { t: 'n', f: 'H5+K5' });
+    put(5, 5, 'Skor Maksimal PG'); put(5, 7, c.maxPG); put(5, 8, 'Skor Maksimal Essay'); put(5, 10, c.maxES); put(5, 11, c.maxFinal);
+    put(6, 5, 'KKTP / KKM'); put(6, 7, c.kktp); put(6, 8, 'Bonus di Atas KKTP (+)'); put(6, 10, c.bonus); put(6, 11, { t: 'n', f: 'H7+K7' });
+    put(7, 5, 'Katrol Otomatis < KKTP'); put(7, 7, c.auto ? 'AKTIF' : 'NONAKTIF'); put(7, 8, 'Katrol Global (+Poin)'); put(7, 10, c.global);
+    ['No.', 'No. Peserta', 'Nama Siswa', 'Input Skor Mentah', '', 'Konversi & Nilai Asli (Otomatis)', '', '', 'Katrol Otomatis (KKTP+bonus) / Manual & Hasil Akhir Rapor'].forEach((v, i) => put(9, i, v));
+    ['', '', '', 'PG', 'Essay', 'Nilai PG', 'Nilai Essay', 'Nilai Asli', 'Katrol Otomatis (+Poin)', 'Katrol Manual (+Poin)', 'Hasil Akhir / Rapor', 'Keterangan'].forEach((v, i) => put(10, i, v));
+    r.students.forEach((s, i) => {
+        const n = f0 + i, e = d[s.id] || {}, ri = n - 1;
+        put(ri, 0, i + 1); put(ri, 1, s.nis || ''); put(ri, 2, s.name); put(ri, 3, e.pg == null ? '' : e.pg); put(ri, 4, e.es == null ? '' : e.es);
+        put(ri, 5, { t: 'n', f: `IF(D${n}="",0,(D${n}/$H$6)*100*$H$5)` }); put(ri, 6, { t: 'n', f: `IF(E${n}="",0,(E${n}/$K$6)*100*$K$5)` });
+        put(ri, 7, { t: 'n', f: `IF(AND(D${n}="",E${n}=""),"",ROUND(F${n}+G${n},2))` });
+        put(ri, 8, { t: 'n', f: `IF(H${n}="","",IF(AND(UPPER($H$8)="AKTIF",(H${n}+$K$8)<$H$7),ROUND($L$7-(H${n}+$K$8),2),0))` });
+        put(ri, 9, e.km == null ? '' : e.km);
+        put(ri, 10, { t: 'n', f: `IF(H${n}="","",ROUND(MIN($L$6,MAX(0,H${n}+$K$8+I${n}+IF(J${n}="",0,J${n}))),0))` });
+        put(ri, 11, { t: 's', f: `IF(K${n}="","",IF(K${n}>=$H$7,"Tuntas","Remedial"))` });
+    });
+    [['RATA-RATA KELAS', 'AVERAGE'], ['NILAI TERTINGGI', 'MAX'], ['NILAI TERENDAH', 'MIN']].forEach(([lb, fn], q) => {
+        const ri = fN + q; put(ri, 0, lb);
+        'DEFGHIJK'.split('').forEach((cl, ci) => put(ri, 3 + ci, { t: 'n', f: `IFERROR(${fn}(${cl}${f0}:${cl}${fN}),0)` }));
+    });
+    put(fN, 11, { t: 's', f: `"Tuntas: "&COUNTIF(L${f0}:L${fN},"Tuntas")` }); put(fN + 1, 11, { t: 's', f: `"Remedial: "&COUNTIF(L${f0}:L${fN},"Remedial")` });
+    const ws = XLSX.utils.aoa_to_sheet(A);
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }, { s: { r: 9, c: 3 }, e: { r: 9, c: 4 } }, { s: { r: 9, c: 5 }, e: { r: 9, c: 7 } }, { s: { r: 9, c: 8 }, e: { r: 9, c: 11 } }];
+    ws['!cols'] = [6, 16, 30, 10, 10, 11, 11, 11, 15, 14, 16, 14].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Nilai');
+    const file = `Nilai_${j.label.replace(/[^A-Za-z0-9]+/g, '_')}_${r.label}.xlsx`;
+    XLSX.writeFile(wb, file); showToast(`"${file}" berhasil diunduh.`);
 }
 
 /* ---- 3. Analisis Soal ---- */
@@ -10200,9 +10263,11 @@ function esiduAnaStat() {
     r.students.forEach((s, i) => { const t = document.getElementById('ana-tot-' + s.id); if (t) t.textContent = h.tot[i]; });
     const klas = h.kr >= 0.7 ? 'Baik' : h.kr >= 0.4 ? 'Cukup' : 'Rendah';
     const warna = { Sukar: 'text-red-600', Sedang: 'text-mint', Mudah: 'text-amber-600' };
+    const bgKes = { Sukar: '#fee2e2', Sedang: '#dcfce7', Mudah: '#fef3c7' }, bgDp = { 'Sangat Baik': '#bbf7d0', Baik: '#dcfce7', Cukup: '#fef9c3', Jelek: '#fee2e2' };
+    const bgRek = t => t.startsWith('Dipertahankan') ? '#dcfce7' : t === 'Direvisi' ? '#fef9c3' : '#fee2e2';
     box.innerHTML = `<p class="text-xs text-navy mb-2"><b>${h.N}</b> siswa • kelompok atas/bawah masing-masing <b>${h.k}</b> siswa • Reliabilitas (KR-20): <b>${h.kr.toFixed(2)}</b> (${klas})</p>
     <div class="overflow-x-auto"><table class="doc-table"><thead><tr><th>Butir</th><th>Benar</th><th>Tingkat Kesukaran (p)</th><th>Kategori</th><th>Daya Pembeda (D)</th><th>Kategori</th><th>Rekomendasi</th></tr></thead><tbody>
-    ${h.butir.map(b => `<tr><td class="text-center font-bold">${b.no}</td><td class="text-center">${b.b}/${h.N}</td><td class="text-center">${b.p.toFixed(2)}</td><td class="text-center ${warna[b.kes]} font-bold">${b.kes}</td><td class="text-center">${b.d.toFixed(2)}</td><td class="text-center">${b.dp}</td><td class="text-xs font-bold ${b.d < 0.2 ? 'text-red-600' : ''}">${b.rek}</td></tr>`).join('')}
+    ${h.butir.map(b => `<tr><td class="text-center font-bold">${b.no}</td><td class="text-center">${b.b}/${h.N}</td><td class="text-center">${b.p.toFixed(2)}</td><td class="text-center font-bold ${warna[b.kes]}" style="background:${bgKes[b.kes]}">${b.kes}</td><td class="text-center" style="background:#f5f3ff">${b.d.toFixed(2)}</td><td class="text-center" style="background:${bgDp[b.dp]}">${b.dp}</td><td class="text-xs font-bold" style="background:${bgRek(b.rek)}">${b.rek}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="text-[11px] text-slate-500 mt-1.5">Kesukaran: &lt;0,30 sukar, 0,30–0,70 sedang, &gt;0,70 mudah. Daya pembeda: ≥0,70 sangat baik, 0,40–0,69 baik, 0,20–0,39 cukup, &lt;0,20 jelek.</p>`;
 }
@@ -10305,9 +10370,11 @@ function esiduEsStat() {
     const r = getActiveRombel(), h = esiduEsHitung(r), box = document.getElementById('ana-stats'); if (!box) return;
     r.students.forEach((s, i) => { const t = document.getElementById('es-tot-' + s.id); if (t) t.textContent = h.tot[i]; });
     const warna = { Sukar: 'text-red-600', Sedang: 'text-mint', Mudah: 'text-amber-600' };
+    const bgKes = { Sukar: '#fee2e2', Sedang: '#dcfce7', Mudah: '#fef3c7' }, bgDp = { 'Sangat Baik': '#bbf7d0', Baik: '#dcfce7', Cukup: '#fef9c3', Jelek: '#fee2e2' };
+    const bgRek = t => t.startsWith('Dipertahankan') ? '#dcfce7' : t === 'Direvisi' ? '#fef9c3' : '#fee2e2';
     box.innerHTML = `<p class="text-xs text-navy mb-2"><b>${h.N}</b> siswa • kelompok atas/bawah masing-masing <b>${h.k}</b> siswa • skor maks/butir <b>${h.E.max}</b></p>
     <div class="overflow-x-auto"><table class="doc-table"><thead><tr><th>Butir</th><th>Rata-rata Skor</th><th>Tingkat Kesukaran (p)</th><th>Kategori</th><th>Daya Pembeda (D)</th><th>Kategori</th><th>Rekomendasi</th></tr></thead><tbody>
-    ${h.butir.map(b => `<tr><td class="text-center font-bold">E${b.no}</td><td class="text-center">${b.rata.toFixed(2)}</td><td class="text-center">${b.p.toFixed(2)}</td><td class="text-center font-bold ${warna[b.kes]}">${b.kes}</td><td class="text-center">${b.d.toFixed(2)}</td><td class="text-center">${b.dp}</td><td class="text-xs font-bold ${b.d < 0.2 ? 'text-red-600' : ''}">${b.rek}</td></tr>`).join('')}
+    ${h.butir.map(b => `<tr><td class="text-center font-bold">E${b.no}</td><td class="text-center">${b.rata.toFixed(2)}</td><td class="text-center">${b.p.toFixed(2)}</td><td class="text-center font-bold ${warna[b.kes]}" style="background:${bgKes[b.kes]}">${b.kes}</td><td class="text-center" style="background:#f5f3ff">${b.d.toFixed(2)}</td><td class="text-center" style="background:${bgDp[b.dp]}">${b.dp}</td><td class="text-xs font-bold" style="background:${bgRek(b.rek)}">${b.rek}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 function esiduEsUnduh() {
@@ -10392,6 +10459,14 @@ function esiduProfilSimpan() {
     const c = document.getElementById('tc-profil-card'); if (c) c.dataset.sig = '';
     persist(); renderTeacherPortal(); showToast('Profil guru disimpan.');
 }
+
+
+/* Warna tabel berkolom di ruang kerja guru (tampilan layar; cetak tetap polos) */
+(function () {
+    const st = document.createElement('style');
+    st.textContent = '@media screen{#doc-module-body table.doc-table thead th{background:#1e3a8a!important;color:#fff!important}#doc-module-body table.doc-table thead tr+tr th{background:#2563eb!important}:where(#doc-module-body table.doc-table tbody tr:nth-child(even) td){background-color:#f8fafc}:where(#doc-module-body table.doc-table tbody tr:hover td){background-color:#eef2ff}#doc-module-body table.doc-table input[type=number]{background-color:#fef9c3;border-color:#fde047}}';
+    document.head.appendChild(st);
+})();
 
     </script>
 </body>
