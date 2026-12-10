@@ -723,9 +723,45 @@ const PAKET_DEFAULT_ = {
   'UNLIMITED': { label: 'Token Unlimited', days: 36500, harga: 1000000 }
 };
 
+const ADMIN_UTAMA_ = 'taufiqurrohman14@guru.smp.belajar.id';
+function daftarAdmin_() {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('ADMIN_LIST') || '{}');
+}
+function hashAdmin_(salt, pass) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + pass, Utilities.Charset.UTF_8));
+}
+function akunAdminAksi_(action, body) {
+  if (['adminLogin', 'listAdmins', 'addAdmin', 'deleteAdmin'].indexOf(action) < 0) return null;
+  const props = PropertiesService.getScriptProperties();
+  const k = props.getProperty('ADMIN_KEY');
+  if (!k) return { status: 'error', code: 'BELUM_DIATUR', message: 'ADMIN_KEY belum dibuat' };
+  const utama = String(body.adminKey || '') === k;
+  const email = String(body.adminEmail || '').trim().toLowerCase();
+  if (action === 'adminLogin') {
+    if ((utama && email === ADMIN_UTAMA_) || (!utama && adminOk_(body))) return { status: 'ok', utama: utama };
+    Utilities.sleep(1000);
+    return { status: 'error', code: 'DITOLAK' };
+  }
+  if (!utama) return { status: 'error', message: 'Hanya admin utama' };
+  const list = daftarAdmin_();
+  const target = String(body.email || '').trim().toLowerCase();
+  if (action === 'addAdmin') {
+    if (!target || target === ADMIN_UTAMA_ || String(body.password || '').length < 8) return { status: 'error', message: 'Email atau password tidak valid' };
+    const salt = Utilities.getUuid();
+    list[target] = { salt: salt, hash: hashAdmin_(salt, String(body.password)) };
+  }
+  if (action === 'deleteAdmin') delete list[target];
+  if (action !== 'listAdmins') props.setProperty('ADMIN_LIST', JSON.stringify(list));
+  return { status: 'ok', admins: Object.keys(list) };
+}
+
 function adminOk_(body) {
   const k = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
-  return !!k && String(body.adminKey || '') === k;
+  if (!k) return false;
+  const pass = String(body.adminKey || '');
+  if (pass === k) return true;
+  const a = daftarAdmin_()[String(body.adminEmail || '').trim().toLowerCase()];
+  return !!a && a.hash === hashAdmin_(a.salt, pass);
 }
 
 function getRegistry_(root) {
@@ -1084,10 +1120,13 @@ function doPost(e) {
     const root = getOrCreateRootFolder();
 
     // Aksi yang menulis data dikunci agar beberapa pengirim tidak saling menimpa
-    if (['restoreBackup', 'setSchool', 'backupNow', 'syncTeacherDriveBackup', 'adminSync', 'createOrder', 'confirmOrder', 'redeemToken', 'setLisensi', 'deleteTeacher', 'setPublicEdits', 'setPrices', 'setPermissions', 'adminSaveEdits'].indexOf(action) >= 0) {
+    if (['restoreBackup', 'setSchool', 'backupNow', 'syncTeacherDriveBackup', 'adminSync', 'createOrder', 'confirmOrder', 'redeemToken', 'setLisensi', 'deleteTeacher', 'setPublicEdits', 'setPrices', 'setPermissions', 'adminSaveEdits', 'addAdmin', 'deleteAdmin'].indexOf(action) >= 0) {
       lock = LockService.getScriptLock();
       lock.waitLock(30000);
     }
+
+    const akun = akunAdminAksi_(action, body);
+    if (akun) return jsonResponse(akun);
 
     const lisensi = lisensiAksi_(action, body, root);
     if (lisensi) return jsonResponse(lisensi);

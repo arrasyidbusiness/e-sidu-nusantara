@@ -37,3 +37,16 @@ URL tetap sama, config.js tidak perlu diubah.
 E. DATA LAMA ENGLISH FOR NUSANTARA
 Database Drive E-SIDU baru terpisah dari database lama. Data lama di peramban yang sama
 terbawa otomatis saat pertama dibuka; setelah itu tersimpan ke Drive baru saat sinkron.
+
+PEMBARUAN POPUP SAMBUTAN
+Cukup timpa index.html di repositori e-sidu-nusantara.
+
+PEMBARUAN KONEKSI DRIVE
+Cukup timpa index.html. Di Admin > Backup kini ada kolom URL + tombol "Hubungkan & Tes":
+tempel URL Web App (berakhiran /exec), klik tombol, status berubah menjadi "Drive terhubung ✓".
+
+PEMBARUAN REKAP NILAI RAPOR
+Cukup timpa index.html (config.js dan Code.gs tidak berubah dari versi Anda).
+- Rekap Nilai Rapor mencocokkan siswa lewat NISN atau NIS, lalu nama.
+- Tombol baru "Isi T/R Otomatis dari Nilai TP": T bila nilai TP >= KKTP, R bila di bawahnya;
+  memastikan status Valid (nilai 100 hanya T; nilai lain minimal satu R). Urutan TP mengikuti kolom e-Rapor.

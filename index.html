@@ -1045,7 +1045,6 @@
             { id: 'daftar-nilai', title: 'Daftar Nilai', featured: false },
             { id: 'presensi', title: 'Presensi (30 Pertemuan)', featured: false },
             { id: 'jurnal-mengajar', title: 'Jurnal Mengajar', featured: false },
-            { id: 'deskripsi-rapor', title: 'Deskripsi Rapor', featured: true },
             { id: 'rekap-rapor', title: 'Rekap Nilai Rapor', featured: true },
             { id: 'paket-supervisi', title: 'Paket Supervisi + Template', featured: true }
         ];
@@ -6503,46 +6502,7 @@ function pdfJadwalGuru(grid, kode) {
 
                 case 'deskripsi-rapor':
                 case 'rekap-rapor': {
-                    bodyEl.innerHTML = `
-                        <table class="doc-table">
-                            <thead>
-                                <tr>
-                                    <th class="w-10">No</th>
-                                    <th class="w-44">Nama Peserta Didik</th>
-                                    <th class="w-20">Nilai Akhir</th>
-                                    <th class="w-20">Predikat</th>
-                                    <th>Deskripsi Capaian Kompetensi Rapor Kurikulum Merdeka</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${r.students.map((s, idx) => {
-                                    const semKey = sp.activeSemester === '2' ? '2' : '1';
-                                    const ranked = filteredTps.map(t => ({
-                                        tp: t.tp,
-                                        val: Number(s.scores?.[t.code] ?? 0)
-                                    })).sort((a, b) => b.val - a.val);
-
-                                    const avgTp = ranked.length ? ranked.reduce((a, b) => a + b.val, 0) / ranked.length : 0;
-                                    const finalVal = computeFinalGrade(s, semKey, avgTp, getKktp(sp)).final;
-                                    const pred = finalVal >= 90 ? 'A' : finalVal >= 80 ? 'B' : 'C';
-                                    const best = ranked[0]?.tp || (isMapelInggris() ? 'memahami teks berbahasa Inggris' : 'menguasai kompetensi ' + getMapelName());
-                                    const low = ranked[ranked.length - 1]?.tp || 'menyusun paragraf terstruktur';
-
-                                    return `
-                                        <tr>
-                                            <td class="text-center">${idx + 1}</td>
-                                            <td class="font-semibold">${s.name}</td>
-                                            <td class="text-center font-extrabold text-navy">${finalVal}</td>
-                                            <td class="text-center font-bold">${pred}</td>
-                                            <td class="text-xs leading-relaxed">
-                                                Menunjukkan penguasaan yang sangat baik dalam <strong>${best.toLowerCase()}</strong>, serta perlu pendampingan berkelanjutan dalam <strong>${low.toLowerCase()}</strong>.
-                                            </td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    `;
+                    bodyEl.innerHTML = eraporHtml(sp, getActiveRombel());
                     break;
                 }
 
@@ -10623,5 +10583,162 @@ async function esiduBkHubungkan() {
 }
 
     </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/* ===== REKAP NILAI RAPOR format e-Rapor (isi template asli dari e-Rapor) ===== */
+function eraporNilai(sp, r, d, x) {
+    if (d.nilai[x.row] !== undefined) return d.nilai[x.row];
+    const s = r.students.find(m => (m.nisn && String(m.nisn) === x.nisn) || normalizeStr(m.name) === normalizeStr(x.nama));
+    if (!s) return '';
+    const sem = sp.activeSemester === '2' ? '2' : '1';
+    const tps = getFilteredTps(sp, r.grade, sp.activeSemester);
+    const avg = tps.length ? tps.reduce((a, t) => a + Number(s.scores?.[t.code] ?? 0), 0) / tps.length : 0;
+    return computeFinalGrade(s, sem, avg).final || '';
+}
+function eraporHitung(sp, r, d, x) {
+    const n = eraporNilai(sp, r, d, x), p = d.pilih[x.row] || {};
+    const R = d.tps.filter(t => p[t.col] === 'R').length, T = d.tps.filter(t => p[t.col] === 'T').length;
+    const status = n === '' ? '' : (Number(n) === 100 ? (R === 0 && T > 0) : R > 0) ? 'Valid' : 'Tidak Valid';
+    return { n, p, R, T, status };
+}
+function eraporHtml(sp, r) {
+    const d = r.erapor;
+    const btn = 'text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer border';
+    const bar = `<div class="no-print flex flex-wrap gap-2 mb-3 items-center text-xs text-navy">
+        <label class="${btn} border-blue-300 text-royal bg-white">⬆ Unggah Format dari e-Rapor<input type="file" accept=".xlsx" class="hidden" onchange="eraporUnggah(event)"></label>
+        ${d ? `<button type="button" onclick="eraporUnduh()" class="${btn} border-emerald-600 bg-emerald-600 text-white">⬇ Unduh Excel untuk Import e-Rapor</button><span>${esiduEsc(d.judul)}</span>` : ''}</div>`;
+    if (!d) return bar + '<p class="text-sm">Unduh dulu format Import Nilai Rapor kelas ini dari e-Rapor (menu <b>Import Nilai Rapor</b>), lalu unggah di sini.</p>';
+    const cek = (x, p, kode) => d.tps.map(t => `<label class="flex gap-1.5 items-start mb-1 text-left"><input type="checkbox" ${p[t.col] === kode ? 'checked' : ''} onchange="eraporPilih(${x.row},'${t.col}','${kode}',this.checked)"><span>${esiduEsc(t.teks)}</span></label>`).join('');
+    return bar + `<div class="overflow-x-auto"><table class="doc-table"><thead>
+        <tr><th rowspan="2">No</th><th rowspan="2">Nama Siswa</th><th rowspan="2">NISN</th><th colspan="3">Nilai Rapor dan Deskripsi Capaian Kompetensi Siswa</th></tr>
+        <tr><th>Nilai</th><th>TP Yang diukur dan Tercapai dengan Optimal</th><th>TP yang diukur dan Perlu Peningkatan</th></tr></thead><tbody>
+        ${d.rows.map((x, i) => { const h = eraporHitung(sp, r, d, x); return `<tr style="vertical-align:top"><td class="text-center">${i + 1}</td><td>${esiduEsc(x.nama)}</td><td>${esiduEsc(x.nisn)}</td>
+            <td class="text-center"><input type="number" min="0" max="100" value="${h.n}" onchange="eraporSet(${x.row},this.value)" class="w-14 text-center border border-slate-300 rounded py-1">
+            <div class="no-print text-[10px] font-bold ${h.status === 'Valid' ? 'text-emerald-600' : 'text-red-600'}">${h.status}</div></td>
+            <td>${cek(x, h.p, 'T')}</td><td>${cek(x, h.p, 'R')}</td></tr>`; }).join('')}
+        </tbody></table></div>`;
+}
+function eraporSimpan() { persist(); renderWorkspace('rekap-rapor'); }
+function eraporSet(row, v) {
+    const d = getActiveRombel().erapor;
+    if (v === '') delete d.nilai[row]; else d.nilai[row] = Math.max(0, Math.min(100, Math.round(Number(v))));
+    eraporSimpan();
+}
+function eraporPilih(row, col, kode, on) {
+    const d = getActiveRombel().erapor, p = d.pilih[row] = d.pilih[row] || {};
+    if (on) p[col] = kode; else delete p[col];
+    eraporSimpan();
+}
+function eraporUnggah(ev) {
+    const file = ev.target.files[0]; if (!file || !ensureXlsx()) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+        try {
+            const url = rd.result, wb = XLSX.read(url.split(',')[1], { type: 'base64' });
+            const a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', range: 0 });
+            const huruf = i => XLSX.utils.encode_col(i);
+            const iNisn = a[2].indexOf('NISN'), iNama = a[2].indexOf('NAMA SISWA'), iNilai = a[2].indexOf('NILAI RAPOR'), iVal = a[2].indexOf('VALIDASI');
+            if (Math.min(iNisn, iNama, iNilai, iVal) < 0) throw new Error('bukan format e-Rapor');
+            const tps = [];
+            for (let i = iNilai + 1; i < iVal; i++) if (a[4][i]) tps.push({ col: huruf(i), teks: String(a[4][i]) });
+            const rows = [], nilai = {}, pilih = {};
+            a.forEach((b, i) => {
+                if (i < 6 || typeof b[0] !== 'number' || !b[iNama]) return;
+                const row = i + 1; rows.push({ row, nisn: String(b[iNisn]), nama: String(b[iNama]) });
+                if (b[iNilai] !== '') nilai[row] = Number(b[iNilai]);
+                tps.forEach(t => { const v = b[XLSX.utils.decode_col(t.col)]; if (v === 'T' || v === 'R') (pilih[row] = pilih[row] || {})[t.col] = v; });
+            });
+            getActiveRombel().erapor = { judul: String(a[0][0]), file: url.split(',')[1], nama: file.name, kolNilai: huruf(iNilai), kolVal: iVal, tps, rows, nilai, pilih };
+            eraporSimpan(); showToast(`Format dimuat: ${rows.length} siswa, ${tps.length} TP.`);
+        } catch (e) { showToast('File tidak dikenali. Unggah format Import Nilai Rapor dari e-Rapor.'); }
+    };
+    rd.readAsDataURL(file);
+}
+/* Hanya mengisi sel nilai & T/R pada file asli, sehingga ID tersembunyi dan format e-Rapor tetap utuh */
+async function eraporUnduh() {
+    if (!window.JSZip) { showToast('Pustaka Excel belum termuat. Periksa koneksi internet.'); return; }
+    const sp = getActiveSpace(), r = getActiveRombel(), d = r.erapor, path = 'xl/worksheets/sheet1.xml';
+    const zip = await JSZip.loadAsync(d.file, { base64: true });
+    const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
+    const ns = doc.documentElement.namespaceURI;
+    const cells = {}; Array.from(doc.getElementsByTagNameNS(ns, 'c')).forEach(c => { cells[c.getAttribute('r')] = c; });
+    const rowEls = {}; Array.from(doc.getElementsByTagNameNS(ns, 'row')).forEach(e => { rowEls[e.getAttribute('r')] = e; });
+    const isi = (col, row, val) => {
+        let c = cells[col + row];
+        if (!c) {
+            c = doc.createElementNS(ns, 'c'); c.setAttribute('r', col + row);
+            const next = Array.from(rowEls[row].children).find(k => XLSX.utils.decode_cell(k.getAttribute('r')).c > XLSX.utils.decode_col(col));
+            rowEls[row].insertBefore(c, next || null);
+        }
+        const f = c.getElementsByTagNameNS(ns, 'f')[0];
+        Array.from(c.children).forEach(k => { if (k !== f) c.removeChild(k); });
+        c.removeAttribute('t');
+        if (val === '' && !f) return;
+        const angka = typeof val === 'number';
+        const v = doc.createElementNS(ns, angka || f ? 'v' : 'is');
+        if (!angka) c.setAttribute('t', f ? 'str' : 'inlineStr');
+        if (angka || f) v.textContent = val;
+        else { const t = doc.createElementNS(ns, 't'); t.textContent = val; v.appendChild(t); }
+        c.appendChild(v);
+    };
+    let salah = 0;
+    d.rows.forEach(x => {
+        const h = eraporHitung(sp, r, d, x);
+        if (h.status !== 'Valid') salah++;
+        isi(d.kolNilai, x.row, h.n === '' ? '' : Number(h.n));
+        d.tps.forEach(t => isi(t.col, x.row, h.p[t.col] || ''));
+        [h.R, h.T, h.status].forEach((v, i) => isi(XLSX.utils.encode_col(d.kolVal + i), x.row, v));
+    });
+    zip.file(path, new XMLSerializer().serializeToString(doc));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
+    a.download = d.nama; a.click();
+    showToast(salah ? `Diunduh. Perhatian: ${salah} siswa belum lengkap/valid.` : 'Diunduh. Semua data valid.');
+}
+</script>
+
+<script id="esidu-tambahan-rapor">
+/* ===== Tambahan Rekap Nilai Rapor: pencocokan NISN/NIS dan pengisian otomatis T/R dari nilai TP ===== */
+(function () {
+    const angka = v => String(v == null ? '' : v).replace(/\D/g, '');
+    window.eraporNilai = function (sp, r, d, x) {
+        if (d.nilai[x.row] !== undefined) return d.nilai[x.row];
+        const nisn = angka(x.nisn);
+        const s = r.students.find(m => (nisn && (angka(m.nisn) === nisn || angka(m.nis) === nisn))) || r.students.find(m => normalizeStr(m.name) === normalizeStr(x.nama));
+        if (!s) return '';
+        const sem = sp.activeSemester === '2' ? '2' : '1';
+        const tps = getFilteredTps(sp, r.grade, sp.activeSemester);
+        const avg = tps.length ? tps.reduce((a, t) => a + Number(s.scores?.[t.code] ?? 0), 0) / tps.length : 0;
+        return computeFinalGrade(s, sem, avg).final || '';
+    };
+    const asli = window.eraporHtml;
+    window.eraporHtml = function (sp, r) {
+        const h = asli(sp, r);
+        if (!r.erapor) return h;
+        return h.replace('</div>', '<button type="button" onclick="eraporOtomatis()" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer border border-amber-500 bg-amber-500 text-white">✨ Isi T/R Otomatis dari Nilai TP</button></div>');
+    };
+    window.eraporOtomatis = function () {
+        const sp = getActiveSpace(), r = getActiveRombel(sp), d = r.erapor; if (!d) return;
+        if (!confirm('Isi pilihan T (tercapai optimal) dan R (perlu peningkatan) untuk semua siswa berdasarkan nilai TP di Daftar Nilai? Pilihan yang sudah dicentang akan diganti.')) return;
+        const tps = getFilteredTps(sp, r.grade, sp.activeSemester), kktp = getKktp(sp); let n = 0;
+        d.rows.forEach(x => {
+            const nisn = angka(x.nisn);
+            const s = r.students.find(m => (nisn && (angka(m.nisn) === nisn || angka(m.nis) === nisn))) || r.students.find(m => normalizeStr(m.name) === normalizeStr(x.nama));
+            if (!s) return;
+            const p = {}, skor = d.tps.map((t, i) => ({ col: t.col, v: tps[i] ? Number(s.scores?.[tps[i].code] ?? 0) : null })).filter(q => q.v !== null);
+            if (!skor.length) return;
+            skor.forEach(q => { p[q.col] = q.v >= kktp ? 'T' : 'R'; });
+            const nil = Number(eraporNilai(sp, r, d, x)), urut = skor.slice().sort((a, b) => a.v - b.v);
+            if (nil === 100) { skor.forEach(q => { p[q.col] = 'T'; }); }
+            else {
+                if (!skor.some(q => p[q.col] === 'R')) p[urut[0].col] = 'R';
+                if (skor.length > 1 && !skor.some(q => p[q.col] === 'T')) p[urut[urut.length - 1].col] = 'T';
+            }
+            d.pilih[x.row] = p; n++;
+        });
+        eraporSimpan(); showToast(`T/R terisi otomatis untuk ${n} siswa. Periksa lalu unduh.`);
+    };
+})();
+</script>
 </body>
 </html>
