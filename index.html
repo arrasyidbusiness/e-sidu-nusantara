@@ -640,6 +640,7 @@
                 <button type="button" onclick="setAdminTab('config')" id="adm-nav-config" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">3. Tampilan Banner &amp; Cloud</button>
                 <button type="button" onclick="setAdminTab('pesanan')" id="adm-nav-pesanan" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">💳 Pesanan & Harga</button>
                 <button type="button" onclick="setAdminTab('materi')" id="adm-nav-materi" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">🎨 Izin & Materi</button>
+                <button type="button" onclick="setAdminTab('admins')" id="adm-nav-admins" class="px-4 py-2 rounded-xl text-xs font-extrabold text-navy hover:bg-cream cursor-pointer">👤 Tambah Admin</button>
             </div>
             <div id="admin-content-area"></div>
         </div>
@@ -1638,6 +1639,8 @@
         }
 
         let state = loadPermanentOrMigratedState();
+        localStorage.removeItem('efn_admin_key');
+        if (state.auth && state.auth.role === 'admin' && !sessionStorage.getItem('efn_admin_key')) state.auth.role = null;
         // Bersihkan siswa demo yang sudah terlanjur tersimpan di perangkat ini
         Object.values(state.teacherSpaces || {}).forEach(sp => terapkanTombstoneSiswa(sp));
         if (state.auth && state.auth.role === 'student') {
@@ -3277,25 +3280,71 @@
             m.classList.remove('flex');
         }
 
-        function handleAdminLogin(e) {
+        async function handleAdminLogin(e) {
             e.preventDefault();
             const email = normalizeStr(document.getElementById('adm-inp-email').value);
-            const pin = normalizeStr(document.getElementById('adm-inp-pin').value);
-
-            if (email === normalizeStr(SUPER_ADMIN_EMAIL) && pin === normalizeStr(SUPER_ADMIN_PIN)) {
-                closeAdminAuthModal();
-                state.auth = { role: 'admin', teacherKey: state.auth.teacherKey, studentId: null, rombelId: null };
-                persist(true);
-                renderApp();
-                if (getGasUrl()) syncAdminCloud(true);
-                showToast('Selamat datang di Panel Admin Pusat!');
+            const pass = document.getElementById('adm-inp-pin').value.trim();
+            const lokal = email === normalizeStr(SUPER_ADMIN_EMAIL) && normalizeStr(pass) === normalizeStr(SUPER_ADMIN_PIN);
+            let hasil = null;
+            if (getGasUrl()) {
+                showToast('Memeriksa akun admin...');
+                try { hasil = await gasAksi({ action: 'adminLogin', adminEmail: email, adminKey: pass }); } catch (err) { /* offline */ }
+            }
+            // Cadangan: tanpa server / Code.gs belum diperbarui / ADMIN_KEY belum dibuat
+            const dikenal = hasil && (hasil.status === 'ok' || hasil.code === 'DITOLAK');
+            if (dikenal ? hasil.status !== 'ok' : !lokal) {
+                showToast('Email atau Password Admin tidak sesuai.');
                 return;
             }
-            showToast('Email atau Password Admin tidak sesuai.');
+            sessionStorage.setItem('efn_admin_key', pass);
+            sessionStorage.setItem('efn_admin_email', email);
+            sessionStorage.setItem('efn_admin_utama', !dikenal || hasil.utama ? '1' : '');
+            closeAdminAuthModal();
+            state.auth = { role: 'admin', teacherKey: state.auth.teacherKey, studentId: null, rombelId: null };
+            persist(true);
+            renderApp();
+            if (getGasUrl()) syncAdminCloud(true);
+            showToast('Selamat datang di Panel Admin Pusat!');
+        }
+
+        // ---- Menu Tambah Admin ----
+        let daftarAdmin = null;
+        function adminListHtml() {
+            if (!sessionStorage.getItem('efn_admin_utama')) return '<p class="text-sm text-navy">Hanya admin utama yang dapat menambah atau menghapus admin.</p>';
+            if (daftarAdmin === null) { daftarAdmin = []; setTimeout(() => adminAkun('listAdmins'), 0); }
+            const inp = 'border border-slate-300 rounded-xl px-3 py-2 text-sm';
+            return `<div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <h3 class="font-extrabold text-navy">Tambah Admin</h3>
+                <div class="flex flex-wrap gap-2">
+                    <input id="adm-new-email" type="email" autocomplete="off" placeholder="Email admin baru" class="${inp}">
+                    <input id="adm-new-pass" type="password" autocomplete="new-password" placeholder="Password (min. 8 karakter)" class="${inp}">
+                    <button type="button" onclick="tambahAdmin()" class="bg-navy text-white text-xs font-extrabold px-4 py-2 rounded-xl cursor-pointer">Tambah</button>
+                </div>
+                ${daftarAdmin.map((m, i) => `<div class="flex justify-between text-sm border-t pt-2"><span>${esiduEsc(m)}</span><button type="button" onclick="hapusAdmin(${i})" class="text-red-600 font-bold text-xs cursor-pointer">Hapus</button></div>`).join('')}
+            </div>`;
+        }
+        function adminAkun(action, payload) {
+            adminKirim(action, payload).then(j => {
+                if (j.status !== 'ok') { showToast('Gagal: ' + (j.message || 'Code.gs perlu diperbarui.')); return; }
+                daftarAdmin = j.admins;
+                if (action !== 'listAdmins') showToast('Daftar admin diperbarui.');
+                if (state.auth.role === 'admin' && state.adminTab === 'admins') renderAdminDashboard();
+            });
+        }
+        function tambahAdmin() {
+            const email = normalizeStr(document.getElementById('adm-new-email').value);
+            const password = document.getElementById('adm-new-pass').value.trim();
+            if (!email.includes('@') || password.length < 8) { showToast('Isi email yang benar dan password minimal 8 karakter.'); return; }
+            adminAkun('addAdmin', { email, password });
+        }
+        function hapusAdmin(i) {
+            if (confirm(`Hapus admin ${daftarAdmin[i]}?`)) adminAkun('deleteAdmin', { email: daftarAdmin[i] });
         }
 
         function logout() {
             if (blockIfExamRunning()) return;
+            sessionStorage.removeItem('efn_admin_key');
+            daftarAdmin = null;
             clearInterval(examTimerInterval);
             state.auth.role = null;
             state.auth.studentId = null;
@@ -8170,21 +8219,14 @@ function pdfJadwalGuru(grid, kode) {
 
         // ---- Aksi admin ke server (dijaga kunci admin) ----
         function getAdminKey() {
-            let k = localStorage.getItem('efn_admin_key') || '';
-            if (!k) {
-                k = (window.prompt('Masukkan Kunci Admin (dari Script properties ADMIN_KEY):') || '').trim();
-                if (k) localStorage.setItem('efn_admin_key', k);
-            }
-            return k;
+            return sessionStorage.getItem('efn_admin_key') || '';
         }
 
         function adminKirim(action, payload) {
             const key = getAdminKey();
-            if (!key) return Promise.resolve({ status: 'error', message: 'Kunci admin belum diisi.' });
-            return gasAksi(Object.assign({ action, adminKey: key }, payload || {})).then(j => {
-                if (j.status !== 'ok' && /Kunci admin/.test(j.message || '')) localStorage.removeItem('efn_admin_key');
-                return j;
-            }).catch(e => ({ status: 'error', message: 'Tidak bisa menghubungi server: ' + e.message }));
+            if (!key) return Promise.resolve({ status: 'error', message: 'Silakan login admin ulang.' });
+            return gasAksi(Object.assign({ action, adminKey: key, adminEmail: sessionStorage.getItem('efn_admin_email') || '' }, payload || {}))
+                .catch(e => ({ status: 'error', message: 'Tidak bisa menghubungi server: ' + e.message }));
         }
 
         function adminPesananKonfirmasi(code) {
@@ -8412,7 +8454,7 @@ function pdfJadwalGuru(grid, kode) {
                 </div>
             `;
 
-            ['teachers', 'sekolah', 'backup', 'tokens', 'config', 'pesanan', 'materi'].forEach(t => {
+            ['teachers', 'sekolah', 'backup', 'tokens', 'config', 'pesanan', 'materi', 'admins'].forEach(t => {
                 const btn = document.getElementById(`adm-nav-${t}`);
                 btn.className = state.adminTab === t
                     ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-navy text-white cursor-pointer'
@@ -8420,7 +8462,9 @@ function pdfJadwalGuru(grid, kode) {
             });
 
             const area = document.getElementById('admin-content-area');
-            if (state.adminTab === 'backup') {
+            if (state.adminTab === 'admins') {
+                area.innerHTML = adminListHtml();
+            } else if (state.adminTab === 'backup') {
                 area.innerHTML = esiduBackupHtml();
             } else if (state.adminTab === 'sekolah') {
                 area.innerHTML = esiduSekolahHtml();
@@ -8814,6 +8858,7 @@ function pdfJadwalGuru(grid, kode) {
         async function pullTeacherFromCloud(email) {
             const gasUrl = getGasUrl();
             if (!gasUrl || !email) return;
+            await muatSekolah();
             const normEmail = normalizeStr(email);
             try {
                 const res = await fetch(gasUrl, {
@@ -8874,6 +8919,7 @@ function pdfJadwalGuru(grid, kode) {
         async function pullClassByCodeFromCloud(classCode, keepOwnName) {
             const gasUrl = getGasUrl();
             if (!gasUrl) return;
+            await muatSekolah();
             try {
                 const res = await fetch(gasUrl, {
                     method: 'POST',
@@ -8968,6 +9014,14 @@ function pdfJadwalGuru(grid, kode) {
                         }
                     });
                     state.teachers = Array.from(mergedMap.values());
+                    // Kirim data sekolah yang belum sampai ke Drive
+                    if (state.auth.role === 'admin' && state.school) {
+                        const g = await gasAksi({ action: 'getSchool' });
+                        if (state.schoolPending || !g.school) {
+                            const h = await adminKirim('setSchool', { school: state.school });
+                            if (h.status === 'ok') state.schoolPending = false;
+                        }
+                    }
                     if (Array.isArray(json.orders)) state.orders = json.orders;
                     if (json.prices) state.prices = json.prices;
                     if (json.paymentInfo !== undefined) state.paymentInfo = json.paymentInfo;
@@ -9724,7 +9778,8 @@ function esiduSimpanSekolah() {
     if (window.__esiduLogo !== undefined) sc.logoDataUrl = window.__esiduLogo;
     state.school = sc;
     esiduApplySchool(); persist(); esiduBrand();
-    if (getGasUrl()) adminKirim('setSchool', { school: sc }).then(j => showToast(j.status === 'ok' ? 'Data sekolah disimpan ke Drive dan diterapkan ke semua guru.' : 'Tersimpan di perangkat ini; Drive: ' + (j.message || 'gagal')));
+    state.schoolPending = true; persist();
+    if (getGasUrl()) adminKirim('setSchool', { school: sc }).then(j => { if (j.status === 'ok') { state.schoolPending = false; persist(true); } showToast(j.status === 'ok' ? 'Data sekolah disimpan ke Drive dan diterapkan ke semua guru.' : 'Tersimpan di perangkat ini; Drive: ' + (j.message || 'gagal')); });
     else showToast('Data sekolah disimpan di perangkat ini. Hubungkan Drive agar berlaku di semua perangkat.');
 }
 function esiduLogoUpload(e) {
@@ -10532,10 +10587,24 @@ function esiduBkPulihLokal(ev) {
 /* data sekolah dari Drive (berlaku di semua perangkat) */
 window.addEventListener('DOMContentLoaded', () => {
     if (!getGasUrl()) return;
-    gasAksi({ action: 'getSchool' }).then(j => {
-        if (j && j.status === 'ok' && j.school && j.school.sekolah) { state.school = j.school; esiduApplySchool(); persist(true); esiduBrand(); }
-    }).catch(() => { });
+    muatSekolah();
 });
+
+/* Ambil data sekolah (kepala sekolah, logo, dll.) terbaru dari Drive */
+async function muatSekolah() {
+    if (!getGasUrl() || state.schoolPending) return;
+    try {
+        const j = await gasAksi({ action: 'getSchool' });
+        const sc = j && j.status === 'ok' && j.school;
+        if (!sc || !Object.values(sc).some(Boolean)) return;
+        const lama = state.school || {};
+        const berubah = ESIDU_FIELD_SEKOLAH.some(k => (lama[k] || '') !== (sc[k] || ''));
+        if (lama.logoDataUrl && !sc.logoDataUrl) Object.values(state.teacherSpaces).forEach(sp => { sp.profile.logoDataUrl = ''; });
+        state.school = sc;
+        esiduApplySchool(); persist(true); esiduBrand();
+        if (berubah && state.auth.role === 'teacher' && activeModuleId) renderWorkspace(activeModuleId);
+    } catch (e) { /* abaikan jika offline */ }
+}
 
 async function esiduBkHubungkan() {
     const u = (document.getElementById('bk-url').value || '').trim();
