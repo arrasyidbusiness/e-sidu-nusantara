@@ -50,3 +50,11 @@ Cukup timpa index.html (config.js dan Code.gs tidak berubah dari versi Anda).
 - Rekap Nilai Rapor mencocokkan siswa lewat NISN atau NIS, lalu nama.
 - Tombol baru "Isi T/R Otomatis dari Nilai TP": T bila nilai TP >= KKTP, R bila di bawahnya;
   memastikan status Valid (nilai 100 hanya T; nilai lain minimal satu R). Urutan TP mengikuti kolom e-Rapor.
+
+PEMBARUAN REKAP RAPOR, NISN, DAFTAR NILAI RINGKAS
+Cukup timpa index.html (config.js dan Code.gs tidak berubah).
+- Rekap Nilai Rapor: Nilai terisi otomatis dari NA/Rapor di Daftar Nilai (ketik untuk mengganti manual,
+  klik "↺ otomatis" untuk kembali). Centang T/R bisa manual atau lewat tombol "Isi T/R Otomatis":
+  TP e-Rapor dicocokkan dengan TP aplikasi lewat kemiripan kata, lalu urutan. Unduh Excel memakai file asli e-Rapor.
+- Semua tulisan NIS kini NISN (impor lama berkolom NIS tetap terbaca).
+- Daftar Nilai tampil ringkas: No, NISN, Nama, NA/Rapor, Keterangan. Tombol "Tampilkan Rincian Lengkap" membuka tabel lama.
